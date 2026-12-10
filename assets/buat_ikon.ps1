@@ -4,10 +4,9 @@
 # Jalankan dari folder mana pun (Windows PowerShell 5.1 atau PowerShell 7 di Windows):
 #   powershell -NoProfile -ExecutionPolicy Bypass -File assets\buat_ikon.ps1
 #
-# Desain: kotak membulat dengan gradien teal -> indigo, glyph foto (gunung + matahari)
-# berwarna putih yang "dijepit" dua chevron dari kiri dan kanan (= kompresi).
-# Setiap ukuran digambar langsung (bukan diperkecil dari 512) dan ukuran kecil
-# memakai glyph yang disederhanakan supaya tetap terbaca di 16 px.
+# Desain (logo pilihan Adny, 10-12-2026): bingkai teal terbuka di belakang kartu foto
+# hijau tua dengan gunung dan matahari krem; latar transparan. Digambar ulang sebagai
+# vektor dalam ruang koordinat gambar aslinya (1254 px), jadi tajam di setiap ukuran.
 #
 # Entri ICO < 256 disimpan sebagai DIB 32-bit (paling kompatibel: rc/windres, Inno
 # Setup, Explorer); entri 256 disimpan sebagai PNG.
@@ -18,88 +17,58 @@ Add-Type -AssemblyName System.Drawing
 $folder = $PSScriptRoot
 if (-not $folder) { $folder = Split-Path -Parent $MyInvocation.MyCommand.Path }
 
-$warnaAtas = [System.Drawing.Color]::FromArgb(255, 20, 184, 166)   # teal  #14B8A6
-$warnaBawah = [System.Drawing.Color]::FromArgb(255, 79, 70, 229)   # indigo #4F46E5
+$teal = [System.Drawing.Color]::FromArgb(255, 0, 167, 158)      # #00A79E
+$hijauTua = [System.Drawing.Color]::FromArgb(255, 0, 92, 96)    # #005C60
+$krem = [System.Drawing.Color]::FromArgb(255, 253, 240, 223)    # #FDF0DF
 
-function New-JalurBulat([single]$x, [single]$y, [single]$w, [single]$h, [single]$r) {
+# Jalur ala SVG (perintah M, L, C, Z dengan koordinat absolut).
+function New-Jalur([string]$perintah) {
     $p = New-Object System.Drawing.Drawing2D.GraphicsPath
-    $d = 2 * $r
-    $p.AddArc($x, $y, $d, $d, 180, 90)
-    $p.AddArc($x + $w - $d, $y, $d, $d, 270, 90)
-    $p.AddArc($x + $w - $d, $y + $h - $d, $d, $d, 0, 90)
-    $p.AddArc($x, $y + $h - $d, $d, $d, 90, 90)
-    $p.CloseFigure()
+    $t = $perintah -split '\s+' | Where-Object { $_ }
+    $i = 0; $x = 0.0; $y = 0.0
+    while ($i -lt $t.Count) {
+        switch ($t[$i]) {
+            'M' { $p.StartFigure(); $x = [single]$t[$i + 1]; $y = [single]$t[$i + 2]; $i += 3 }
+            'L' {
+                $x2 = [single]$t[$i + 1]; $y2 = [single]$t[$i + 2]
+                $p.AddLine([single]$x, [single]$y, $x2, $y2); $x = $x2; $y = $y2; $i += 3
+            }
+            'C' {
+                $k = 1..6 | ForEach-Object { [single]$t[$i + $_] }
+                $p.AddBezier([single]$x, [single]$y, $k[0], $k[1], $k[2], $k[3], $k[4], $k[5])
+                $x = $k[4]; $y = $k[5]; $i += 7
+            }
+            'Z' { $p.CloseFigure(); $i += 1 }
+            default { throw "Perintah jalur tidak dikenal: $($t[$i])" }
+        }
+    }
     return $p
 }
 
-# Gambar ikon pada ukuran $n x $n. Koordinat desain dalam ruang 512.
+$jalurBingkai = 'M 403 271 L 847 271 C 912 271 965 324 965 390 L 965 426 C 965 443 951 457 934 457 L 895 457 C 878 457 864 443 864 425 L 864 406 C 864 391 853 380 838 380 L 427 380 C 386 380 352 415 352 458 L 352 872 C 352 886 361 896 373 899 C 384 902 390 911 390 922 L 390 968 C 390 983 379 994 364 994 L 355 994 C 294 994 246 938 246 868 L 246 428 C 246 341 316 271 403 271 Z'
+$jalurKartu = 'M 512 490 L 896 490 C 955 490 1002 537 1002 596 L 1002 917 C 1002 976 955 1023 896 1023 L 512 1023 C 453 1023 406 976 406 917 L 406 596 C 406 537 453 490 512 490 Z'
+$jalurGunung = 'M 483 942 C 467 942 454 930 454 914 C 454 906 457 898 462 890 L 599 711 C 617 686 651 686 670 711 L 757 823 C 760 828 767 829 771 825 L 809 789 C 824 774 847 775 860 792 L 935 889 C 941 897 945 905 945 914 C 945 930 932 942 917 942 Z'
+
+# Gambar ikon pada ukuran $n x $n. Isi logo (246..1002 x 271..1023) memenuhi kanvas
+# dengan margin tipis; ukuran kecil tanpa margin supaya detail mendapat piksel.
 function New-Ikon([int]$n) {
     $bmp = New-Object System.Drawing.Bitmap($n, $n, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
     $g = [System.Drawing.Graphics]::FromImage($bmp)
     $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
     $g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
     $g.Clear([System.Drawing.Color]::Transparent)
-    $s = [single]($n / 512.0)
+
+    if ($n -le 48) { $margin = 0.0 } else { $margin = 0.03 }
+    $s = [single]($n * (1 - 2 * $margin) / 756.0)
+    $g.TranslateTransform([single]($n / 2.0), [single]($n / 2.0))
     $g.ScaleTransform($s, $s)
+    $g.TranslateTransform(-624, -647)
 
-    $kecil = $n -le 24
-    $sedang = $n -le 48
-
-    # Latar: kotak membulat bergradien diagonal. Ukuran kecil memakai margin lebih
-    # tipis supaya glyph mendapat piksel sebanyak mungkin.
-    if ($kecil) { $m = 0 } else { $m = 16 }
-    $latar = New-JalurBulat $m $m (512 - 2 * $m) (512 - 2 * $m) 112
-    $kuas = New-Object System.Drawing.Drawing2D.LinearGradientBrush(
-        (New-Object System.Drawing.PointF(0, 0)), (New-Object System.Drawing.PointF(512, 512)), $warnaAtas, $warnaBawah)
-    $g.FillPath($kuas, $latar)
-
-    $putih = [System.Drawing.Color]::White
-    $kuasPutih = New-Object System.Drawing.SolidBrush($putih)
-
-    if ($kecil) {
-        # Glyph sederhana: gunung besar + matahari, tanpa chevron.
-        $gunung = [System.Drawing.PointF[]]@(
-            (New-Object System.Drawing.PointF(72, 420)),
-            (New-Object System.Drawing.PointF(210, 190)),
-            (New-Object System.Drawing.PointF(290, 310)),
-            (New-Object System.Drawing.PointF(345, 240)),
-            (New-Object System.Drawing.PointF(440, 420)))
-        $g.FillPolygon($kuasPutih, $gunung)
-        $g.FillEllipse($kuasPutih, 318, 72, 112, 112)
-    }
-    else {
-        # Glyph foto: gunung + matahari di tengah.
-        $gunung = [System.Drawing.PointF[]]@(
-            (New-Object System.Drawing.PointF(146, 386)),
-            (New-Object System.Drawing.PointF(232, 222)),
-            (New-Object System.Drawing.PointF(284, 300)),
-            (New-Object System.Drawing.PointF(322, 252)),
-            (New-Object System.Drawing.PointF(366, 386)))
-        $jalurGunung = New-Object System.Drawing.Drawing2D.GraphicsPath
-        $jalurGunung.AddPolygon($gunung)
-        $g.FillPath($kuasPutih, $jalurGunung)
-        $penSudut = New-Object System.Drawing.Pen($putih, 22)
-        $penSudut.LineJoin = [System.Drawing.Drawing2D.LineJoin]::Round
-        $g.DrawPath($penSudut, $jalurGunung)
-        $g.FillEllipse($kuasPutih, 292, 128, 72, 72)
-
-        # Chevron penjepit kiri dan kanan.
-        if ($sedang) { $tebal = 46 } else { $tebal = 38 }
-        $penChevron = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(235, 255, 255, 255), $tebal)
-        $penChevron.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
-        $penChevron.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
-        $penChevron.LineJoin = [System.Drawing.Drawing2D.LineJoin]::Round
-        $kiri = [System.Drawing.PointF[]]@(
-            (New-Object System.Drawing.PointF(66, 196)),
-            (New-Object System.Drawing.PointF(110, 274)),
-            (New-Object System.Drawing.PointF(66, 352)))
-        $kanan = [System.Drawing.PointF[]]@(
-            (New-Object System.Drawing.PointF(446, 196)),
-            (New-Object System.Drawing.PointF(402, 274)),
-            (New-Object System.Drawing.PointF(446, 352)))
-        $g.DrawLines($penChevron, $kiri)
-        $g.DrawLines($penChevron, $kanan)
-    }
+    $g.FillPath((New-Object System.Drawing.SolidBrush($teal)), (New-Jalur $jalurBingkai))
+    $g.FillPath((New-Object System.Drawing.SolidBrush($hijauTua)), (New-Jalur $jalurKartu))
+    $kuasKrem = New-Object System.Drawing.SolidBrush($krem)
+    $g.FillPath($kuasKrem, (New-Jalur $jalurGunung))
+    $g.FillEllipse($kuasKrem, 763, 580, 134, 135)
 
     $g.Dispose()
     return $bmp
