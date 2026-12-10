@@ -1,0 +1,352 @@
+// Panel opsi kompresi di kanan jendela. Semua kontrol terikat dua arah ke
+// struct `OpsiUi`; logika pemetaan ke `Opsi` ada di Rust (src/opsi_ui.rs).
+
+import { Button, CheckBox, ComboBox, LineEdit, Palette, ScrollView, SpinBox } from "std-widgets.slint";
+import { Grup, Bidang, InputKualitas } from "komponen.slint";
+
+export struct OpsiUi {
+    mode-kompresi: int,
+    ukuran-maks-nilai: int,
+    ukuran-maks-satuan: int,
+    lossless: bool,
+    metadata: bool,
+    jpeg-kualitas: int,
+    jpeg-chroma: int,
+    jpeg-progresif: bool,
+    png-kualitas: int,
+    png-level: int,
+    webp-kualitas: int,
+    tiff-metode: int,
+    tiff-deflate: int,
+    resize-mode: int,
+    resize-lebar: int,
+    resize-tinggi: int,
+    resize-persen-lebar: int,
+    resize-persen-tinggi: int,
+    resize-sisi: int,
+    jangan-perbesar: bool,
+    folder-keluaran: string,
+    folder-sama: bool,
+    pertahankan-struktur: bool,
+    akhiran: string,
+    format: int,
+    lewati-lebih-besar: bool,
+    tanggal-dibuat: bool,
+    tanggal-diubah: bool,
+    tanggal-diakses: bool,
+    pindah-asli: bool,
+    nasib-asli: int,
+}
+
+export struct PanelUi {
+    kompresi: bool,
+    jpeg: bool,
+    png: bool,
+    webp: bool,
+    tiff: bool,
+    resize: bool,
+    keluaran: bool,
+}
+
+export component PanelOpsi inherits Rectangle {
+    in-out property <OpsiUi> opsi;
+    in-out property <PanelUi> panel;
+    in property <bool> terkunci;
+    callback panel-berubah();
+    callback pilih-folder-keluaran();
+
+    property <bool> kualitas-aktif: root.opsi.mode-kompresi == 0 && !root.opsi.lossless;
+
+    sv := ScrollView {
+        content-width: self.visible-width;
+        content-height: isi.preferred-height;
+        isi := VerticalLayout {
+            width: sv.visible-width;
+            height: self.preferred-height;
+            padding: 10px;
+            padding-right: 14px;
+            spacing: 2px;
+
+            Grup {
+                judul: @tr("Compression");
+                terbuka <=> root.panel.kompresi;
+                diubah => { root.panel-berubah(); }
+                Bidang {
+                    label: @tr("Mode");
+                    ComboBox {
+                        model: [@tr("Quality"), @tr("Maximum output size")];
+                        current-index <=> root.opsi.mode-kompresi;
+                        enabled: !root.terkunci && !root.opsi.lossless;
+                    }
+                }
+                if root.opsi.mode-kompresi == 1 && !root.opsi.lossless: Bidang {
+                    label: @tr("Maximum size");
+                    SpinBox {
+                        minimum: 1;
+                        maximum: 2000000000;
+                        value <=> root.opsi.ukuran-maks-nilai;
+                        enabled: !root.terkunci;
+                        horizontal-stretch: 1;
+                    }
+                    ComboBox {
+                        model: [@tr("bytes"), "KB", "MB", "%"];
+                        current-index <=> root.opsi.ukuran-maks-satuan;
+                        enabled: !root.terkunci;
+                        width: 88px;
+                    }
+                }
+                CheckBox {
+                    text: @tr("Lossless");
+                    checked <=> root.opsi.lossless;
+                    enabled: !root.terkunci;
+                }
+                CheckBox {
+                    text: @tr("Keep metadata (EXIF)");
+                    checked <=> root.opsi.metadata;
+                    enabled: !root.terkunci;
+                }
+            }
+
+            Grup {
+                judul: "JPEG";
+                terbuka <=> root.panel.jpeg;
+                diubah => { root.panel-berubah(); }
+                Bidang {
+                    label: @tr("Quality");
+                    InputKualitas {
+                        nilai <=> root.opsi.jpeg-kualitas;
+                        aktif: root.kualitas-aktif && !root.terkunci;
+                    }
+                }
+                Bidang {
+                    label: @tr("Chroma subsampling");
+                    ComboBox {
+                        model: [@tr("Auto"), "4:4:4", "4:2:2", "4:2:0", "4:1:1"];
+                        current-index <=> root.opsi.jpeg-chroma;
+                        enabled: !root.terkunci;
+                    }
+                }
+                CheckBox {
+                    text: @tr("Progressive");
+                    checked <=> root.opsi.jpeg-progresif;
+                    enabled: !root.terkunci;
+                }
+            }
+
+            Grup {
+                judul: "PNG";
+                terbuka <=> root.panel.png;
+                diubah => { root.panel-berubah(); }
+                Bidang {
+                    label: @tr("Quality");
+                    InputKualitas {
+                        nilai <=> root.opsi.png-kualitas;
+                        aktif: root.kualitas-aktif && !root.terkunci;
+                    }
+                }
+                Bidang {
+                    label: @tr("Optimization level");
+                    InputKualitas {
+                        nilai <=> root.opsi.png-level;
+                        minimum: 0;
+                        maksimum: 6;
+                        aktif: !root.terkunci;
+                    }
+                }
+            }
+
+            Grup {
+                judul: "WebP";
+                terbuka <=> root.panel.webp;
+                diubah => { root.panel-berubah(); }
+                Bidang {
+                    label: @tr("Quality");
+                    InputKualitas {
+                        nilai <=> root.opsi.webp-kualitas;
+                        aktif: root.kualitas-aktif && !root.terkunci;
+                    }
+                }
+            }
+
+            Grup {
+                judul: "TIFF";
+                terbuka <=> root.panel.tiff;
+                diubah => { root.panel-berubah(); }
+                Bidang {
+                    label: @tr("Compression method");
+                    ComboBox {
+                        model: [@tr("Uncompressed"), "LZW", "Deflate", "PackBits"];
+                        current-index <=> root.opsi.tiff-metode;
+                        enabled: !root.terkunci;
+                    }
+                }
+                Bidang {
+                    label: @tr("Deflate level");
+                    ComboBox {
+                        model: [@tr("Fast"), @tr("Balanced"), @tr("Best")];
+                        current-index <=> root.opsi.tiff-deflate;
+                        enabled: !root.terkunci && root.opsi.tiff-metode == 2;
+                    }
+                }
+            }
+
+            Grup {
+                judul: @tr("Resize");
+                terbuka <=> root.panel.resize;
+                diubah => { root.panel-berubah(); }
+                Bidang {
+                    label: @tr("Mode");
+                    ComboBox {
+                        model: [
+                            @tr("No resize"),
+                            @tr("Dimensions"),
+                            @tr("Percentage"),
+                            @tr("Short edge"),
+                            @tr("Long edge"),
+                            @tr("Fixed width"),
+                            @tr("Fixed height"),
+                        ];
+                        current-index <=> root.opsi.resize-mode;
+                        enabled: !root.terkunci;
+                    }
+                }
+                if root.opsi.resize-mode == 1 || root.opsi.resize-mode == 5: Bidang {
+                    label: @tr("Width (px)");
+                    SpinBox {
+                        minimum: 1;
+                        maximum: 100000;
+                        value <=> root.opsi.resize-lebar;
+                        enabled: !root.terkunci;
+                    }
+                }
+                if root.opsi.resize-mode == 1 || root.opsi.resize-mode == 6: Bidang {
+                    label: @tr("Height (px)");
+                    SpinBox {
+                        minimum: 1;
+                        maximum: 100000;
+                        value <=> root.opsi.resize-tinggi;
+                        enabled: !root.terkunci;
+                    }
+                }
+                if root.opsi.resize-mode == 2: Bidang {
+                    label: @tr("Width (%)");
+                    SpinBox {
+                        minimum: 1;
+                        maximum: 1000;
+                        value <=> root.opsi.resize-persen-lebar;
+                        enabled: !root.terkunci;
+                    }
+                }
+                if root.opsi.resize-mode == 2: Bidang {
+                    label: @tr("Height (%)");
+                    SpinBox {
+                        minimum: 1;
+                        maximum: 1000;
+                        value <=> root.opsi.resize-persen-tinggi;
+                        enabled: !root.terkunci;
+                    }
+                }
+                if root.opsi.resize-mode == 3 || root.opsi.resize-mode == 4: Bidang {
+                    label: @tr("Edge (px)");
+                    SpinBox {
+                        minimum: 1;
+                        maximum: 100000;
+                        value <=> root.opsi.resize-sisi;
+                        enabled: !root.terkunci;
+                    }
+                }
+                if root.opsi.resize-mode != 0: CheckBox {
+                    text: @tr("Do not enlarge");
+                    checked <=> root.opsi.jangan-perbesar;
+                    enabled: !root.terkunci;
+                }
+            }
+
+            Grup {
+                judul: @tr("Output");
+                terbuka <=> root.panel.keluaran;
+                diubah => { root.panel-berubah(); }
+                CheckBox {
+                    text: @tr("Same folder as input");
+                    checked <=> root.opsi.folder-sama;
+                    enabled: !root.terkunci;
+                }
+                HorizontalLayout {
+                    spacing: 6px;
+                    LineEdit {
+                        text <=> root.opsi.folder-keluaran;
+                        placeholder-text: @tr("Output folder");
+                        enabled: !root.terkunci && !root.opsi.folder-sama;
+                        horizontal-stretch: 1;
+                    }
+                    Button {
+                        text: @tr("Browse…");
+                        enabled: !root.terkunci && !root.opsi.folder-sama;
+                        clicked => { root.pilih-folder-keluaran(); }
+                    }
+                }
+                CheckBox {
+                    text: @tr("Keep folder structure");
+                    checked <=> root.opsi.pertahankan-struktur;
+                    enabled: !root.terkunci && !root.opsi.folder-sama;
+                }
+                Bidang {
+                    label: @tr("Suffix");
+                    LineEdit {
+                        text <=> root.opsi.akhiran;
+                        placeholder-text: @tr("e.g. _compressed");
+                        enabled: !root.terkunci;
+                    }
+                }
+                Bidang {
+                    label: @tr("Format");
+                    ComboBox {
+                        model: [@tr("Same as input"), "JPG", "PNG", "WebP", "TIFF"];
+                        current-index <=> root.opsi.format;
+                        enabled: !root.terkunci;
+                    }
+                }
+                CheckBox {
+                    text: @tr("Skip if the result is bigger");
+                    checked <=> root.opsi.lewati-lebih-besar;
+                    enabled: !root.terkunci;
+                }
+                Text {
+                    text: @tr("Keep original dates");
+                    color: Palette.foreground;
+                }
+                HorizontalLayout {
+                    spacing: 4px;
+                    CheckBox {
+                        text: @tr("Created");
+                        checked <=> root.opsi.tanggal-dibuat;
+                        enabled: !root.terkunci;
+                    }
+                    CheckBox {
+                        text: @tr("Modified");
+                        checked <=> root.opsi.tanggal-diubah;
+                        enabled: !root.terkunci;
+                    }
+                    CheckBox {
+                        text: @tr("Accessed");
+                        checked <=> root.opsi.tanggal-diakses;
+                        enabled: !root.terkunci;
+                    }
+                }
+                CheckBox {
+                    text: @tr("Move originals after compression");
+                    checked <=> root.opsi.pindah-asli;
+                    enabled: !root.terkunci;
+                }
+                if root.opsi.pindah-asli: Bidang {
+                    label: @tr("Move to");
+                    ComboBox {
+                        model: [@tr("Recycle Bin"), @tr("Delete permanently")];
+                        current-index <=> root.opsi.nasib-asli;
+                        enabled: !root.terkunci;
+                    }
+                }
+            }
+        }
+    }
+}

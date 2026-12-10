@@ -1,0 +1,202 @@
+// Komponen kecil yang dipakai ulang: grup terlipat, baris label, input kualitas,
+// lapisan dialog modal, dan penampil gambar dengan zoom/geser.
+
+import { Palette, Slider, SpinBox } from "std-widgets.slint";
+
+// Grup yang bisa dilipat (judul + isi).
+export component Grup inherits VerticalLayout {
+    in property <string> judul;
+    in-out property <bool> terbuka: true;
+    callback diubah();
+    spacing: 0px;
+
+    Rectangle {
+        height: 34px;
+        border-radius: 4px;
+        background: sentuh.has-hover ? Palette.alternate-background : transparent;
+        HorizontalLayout {
+            padding-left: 6px;
+            padding-right: 6px;
+            spacing: 8px;
+            VerticalLayout {
+                alignment: center;
+                Path {
+                width: 12px;
+                height: 12px;
+                viewbox-width: 12;
+                viewbox-height: 12;
+                commands: root.terbuka ? "M 2 4 L 6 8 L 10 4" : "M 4 2 L 8 6 L 4 10";
+                stroke: Palette.foreground;
+                stroke-width: 1.5px;
+                }
+            }
+            Text {
+                text: root.judul;
+                vertical-alignment: center;
+                font-weight: 600;
+                color: Palette.foreground;
+                horizontal-stretch: 1;
+            }
+        }
+        sentuh := TouchArea {
+            clicked => {
+                root.terbuka = !root.terbuka;
+                root.diubah();
+            }
+        }
+    }
+
+    Rectangle {
+        clip: true;
+        height: root.terbuka ? isi.preferred-height : 0px;
+        isi := VerticalLayout {
+            x: 0;
+            y: 0;
+            width: parent.width;
+            height: self.preferred-height;
+            padding-left: 8px;
+            padding-right: 4px;
+            padding-top: 2px;
+            padding-bottom: 12px;
+            spacing: 8px;
+            @children
+        }
+    }
+
+    Rectangle {
+        height: 1px;
+        background: Palette.border;
+    }
+}
+
+// Satu baris: label di kiri, kontrol di kanan.
+export component Bidang inherits HorizontalLayout {
+    in property <string> label;
+    in property <length> lebar-label: 112px;
+    spacing: 8px;
+    Text {
+        text: root.label;
+        width: root.lebar-label;
+        vertical-alignment: center;
+        wrap: word-wrap;
+        color: Palette.foreground;
+    }
+    @children
+}
+
+// Penggeser + spinbox untuk kualitas 0..100, selalu sinkron.
+export component InputKualitas inherits HorizontalLayout {
+    in-out property <int> nilai;
+    in property <bool> aktif: true;
+    in property <int> minimum: 0;
+    in property <int> maksimum: 100;
+    spacing: 8px;
+    geser := Slider {
+        minimum: root.minimum;
+        maximum: root.maksimum;
+        value: root.nilai;
+        enabled: root.aktif;
+        horizontal-stretch: 1;
+        changed(v) => {
+            root.nilai = round(v);
+        }
+    }
+    SpinBox {
+        minimum: root.minimum;
+        maximum: root.maksimum;
+        value <=> root.nilai;
+        enabled: root.aktif;
+        width: 92px;
+    }
+    changed nilai => {
+        geser.value = root.nilai;
+    }
+}
+
+// Dialog modal di atas jendela utama.
+export component Lapisan inherits Rectangle {
+    in property <string> judul;
+    in property <length> lebar-kartu: 480px;
+    background: #00000078;
+
+    TouchArea { }
+
+    kartu := Rectangle {
+        width: min(root.lebar-kartu, root.width - 32px);
+        height: min(isi.preferred-height, root.height - 32px);
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        background: Palette.background;
+        border-radius: 8px;
+        border-width: 1px;
+        border-color: Palette.border;
+        drop-shadow-blur: 24px;
+        drop-shadow-color: #00000050;
+        clip: true;
+        isi := VerticalLayout {
+            x: 0;
+            y: 0;
+            width: parent.width;
+            height: parent.height;
+            padding: 20px;
+            spacing: 12px;
+            Text {
+                text: root.judul;
+                font-size: 18px;
+                font-weight: 600;
+                wrap: word-wrap;
+                color: Palette.foreground;
+            }
+            @children
+        }
+    }
+}
+
+// Penampil gambar: zoom 0 = muat ke panel (tidak diperbesar), selain itu skala
+// terhadap ukuran asli. Geser dengan seret, zoom dengan roda.
+export component Penampil inherits Rectangle {
+    in property <image> gambar;
+    in property <int> lebar-asli: 1;
+    in property <int> tinggi-asli: 1;
+    in property <float> zoom;
+    in-out property <length> geser-x;
+    in-out property <length> geser-y;
+    out property <float> skala: root.zoom <= 0 ? min(1.0, root.skala-muat) : root.zoom;
+    property <float> skala-muat: min(root.width / (max(root.lebar-asli, 1) * 1px), root.height / (max(root.tinggi-asli, 1) * 1px));
+    property <length> awal-x;
+    property <length> awal-y;
+    callback roda(delta: float, skala: float);
+
+    clip: true;
+    background: Palette.alternate-background;
+    border-radius: 4px;
+
+    Image {
+        source: root.gambar;
+        image-fit: fill;
+        width: max(root.lebar-asli, 1) * 1px * root.skala;
+        height: max(root.tinggi-asli, 1) * 1px * root.skala;
+        x: (root.width - self.width) / 2 + root.geser-x;
+        y: (root.height - self.height) / 2 + root.geser-y;
+    }
+
+    sentuh := TouchArea {
+        mouse-cursor: self.pressed ? MouseCursor.grabbing : MouseCursor.grab;
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down) {
+                root.awal-x = root.geser-x;
+                root.awal-y = root.geser-y;
+            }
+        }
+        moved => {
+            if (self.pressed) {
+                root.geser-x = root.awal-x + self.mouse-x - self.pressed-x;
+                root.geser-y = root.awal-y + self.mouse-y - self.pressed-y;
+            }
+        }
+        scroll-event(e) => {
+            root.roda(e.delta-y / 1px, root.skala);
+            accept
+        }
+    }
+}
