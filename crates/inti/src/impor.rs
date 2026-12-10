@@ -83,7 +83,7 @@ impl FilterSiap {
 
 /// Validasi regex lebih awal (untuk umpan balik di UI).
 pub fn cek_regex(pola: &str) -> Result<(), Galat> {
-    Regex::new(pola).map(|_| ()).map_err(|e| galat(format!("Regex tidak valid: {e}")))
+    Regex::new(pola).map(|_| ()).map_err(|e| galat(format!("Invalid regular expression: {e}")))
 }
 
 /// Kumpulkan berkas gambar dari `masukan` (berkas dan/atau folder). Urutan
@@ -92,7 +92,7 @@ pub fn pindai<P: AsRef<Path>>(masukan: &[P], opsi: &OpsiImpor) -> Result<Vec<Pat
     let filter = FilterSiap {
         ukuran: opsi.filter.ukuran.clone(),
         regex: match opsi.filter.regex_nama.as_deref().filter(|s| !s.is_empty()) {
-            Some(p) => Some(Regex::new(p).map_err(|e| galat(format!("Regex tidak valid: {e}")))?),
+            Some(p) => Some(Regex::new(p).map_err(|e| galat(format!("Invalid regular expression: {e}")))?),
             None => None,
         },
     };

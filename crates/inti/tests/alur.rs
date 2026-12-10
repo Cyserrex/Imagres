@@ -278,10 +278,10 @@ fn jpeg_progresif_gagal_jatuh_ke_non_progresif() {
 
     assert_eq!(h.status, Status::Terkompres);
     assert_eq!(isi_folder(&s.keluar), vec!["progresif.jpg"]);
-    assert!(h.peringatan.iter().all(|p| p.contains("non-progresif")), "{:?}", h.peringatan);
+    assert!(h.peringatan.iter().all(|p| p.contains("non-progressive")), "{:?}", h.peringatan);
     if cfg!(target_env = "gnu") {
         // Kalau ini gagal di GNU, mozjpeg mungkin sudah membaik: tinjau fallback-nya.
-        assert!(h.peringatan.iter().any(|p| p.contains("non-progresif")), "{:?}", h.peringatan);
+        assert!(h.peringatan.iter().any(|p| p.contains("non-progressive")), "{:?}", h.peringatan);
     }
 }
 

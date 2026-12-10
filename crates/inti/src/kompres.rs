@@ -81,9 +81,9 @@ struct TanggalAsli {
 }
 
 pub fn kompres_satu(masukan: &Path, opsi: &Opsi) -> Result<Hasil, Galat> {
-    let meta = fs::metadata(masukan).map_err(|_| galat(format!("Berkas masukan tidak ada: {}", masukan.display())))?;
+    let meta = fs::metadata(masukan).map_err(|_| galat(format!("Input file does not exist: {}", masukan.display())))?;
     if !meta.is_file() {
-        return Err(galat(format!("Bukan berkas: {}", masukan.display())));
+        return Err(galat(format!("Not a file: {}", masukan.display())));
     }
     let ukuran_asli = meta.len();
     let dimensi_asli = baca_ukuran(masukan).ok().map(|u| u.tampak());
@@ -106,7 +106,7 @@ pub fn kompres_satu(masukan: &Path, opsi: &Opsi) -> Result<Hasil, Galat> {
     let nama_ekstensi_asli = gabung_nama(&stem, &opsi.akhiran, &ekstensi_asli);
 
     let folder = folder_keluaran(masukan, opsi);
-    fs::create_dir_all(&folder).map_err(|e| galat_io("Tidak bisa membuat folder keluaran", &folder, e))?;
+    fs::create_dir_all(&folder).map_err(|e| galat_io("Cannot create output folder", &folder, e))?;
     let mut jalur_keluaran = folder.join(&nama_keluaran);
 
     // Berkas temp di folder keluaran: rename ke tujuan nanti tetap satu volume.
@@ -114,7 +114,7 @@ pub fn kompres_satu(masukan: &Path, opsi: &Opsi) -> Result<Hasil, Galat> {
         .prefix(&format!("{stem}."))
         .suffix(&format!(".imagres-tmp.{ekstensi_keluaran}"))
         .tempfile_in(&folder)
-        .map_err(|e| galat_io("Gagal membuat berkas sementara", &folder, e))?
+        .map_err(|e| galat_io("Cannot create temporary file", &folder, e))?
         .into_temp_path();
 
     let params = parameter_libcaesium(masukan, opsi)?;
@@ -127,13 +127,13 @@ pub fn kompres_satu(masukan: &Path, opsi: &Opsi) -> Result<Hasil, Galat> {
             let mut p = params;
             p.jpeg.progressive = false;
             jalankan_libcaesium(masukan, &temp, opsi, p, konversi, ukuran_asli)?;
-            peringatan.push("Disimpan sebagai JPEG non-progresif (mode progresif gagal untuk gambar ini)".to_owned());
+            peringatan.push("Saved as baseline (non-progressive) JPEG: progressive encoding failed for this image".to_owned());
         } else {
             return Err(g);
         }
     }
 
-    let ukuran_temp = fs::metadata(&temp).map_err(|e| galat_io("Hasil kompresi tidak terbaca", &temp, e))?.len();
+    let ukuran_temp = fs::metadata(&temp).map_err(|e| galat_io("Cannot read compressed result", &temp, e))?.len();
     let lebih_besar = opsi.lewati_jika_lebih_besar && ukuran_temp >= ukuran_asli;
     // true bila berkas asli sudah tidak ada di tempat semula (tertimpa hasil).
     let mut asli_sudah_diganti = false;
@@ -158,7 +158,7 @@ pub fn kompres_satu(masukan: &Path, opsi: &Opsi) -> Result<Hasil, Galat> {
             });
         }
         fs::copy(masukan, &jalur_keluaran)
-            .map_err(|e| galat_io("Tidak bisa menyalin berkas keluaran", &jalur_keluaran, e))?;
+            .map_err(|e| galat_io("Cannot write output file", &jalur_keluaran, e))?;
         drop(temp);
     } else {
         let tujuan_adalah_asli = sama_jalur(&jalur_keluaran, masukan);
@@ -174,7 +174,7 @@ pub fn kompres_satu(masukan: &Path, opsi: &Opsi) -> Result<Hasil, Galat> {
             // Rename gagal (jarang, mis. berkas tujuan terkunci): coba salin.
             let temp = e.path;
             fs::copy(&temp, &jalur_keluaran)
-                .map_err(|e| galat_io("Tidak bisa menyalin berkas keluaran", &jalur_keluaran, e))?;
+                .map_err(|e| galat_io("Cannot write output file", &jalur_keluaran, e))?;
         }
         asli_sudah_diganti = tujuan_adalah_asli;
     }
@@ -190,8 +190,8 @@ pub fn kompres_satu(masukan: &Path, opsi: &Opsi) -> Result<Hasil, Galat> {
             };
             if let Err(e) = hasil {
                 peringatan.push(match nasib {
-                    NasibAsli::KeSampah => format!("Berkas asli gagal dipindah ke Recycle Bin: {e}"),
-                    NasibAsli::Hapus => format!("Berkas asli gagal dihapus: {e}"),
+                    NasibAsli::KeSampah => format!("Could not move the original file to the Recycle Bin: {e}"),
+                    NasibAsli::Hapus => format!("Could not delete the original file: {e}"),
                 });
             }
         }
@@ -199,12 +199,12 @@ pub fn kompres_satu(masukan: &Path, opsi: &Opsi) -> Result<Hasil, Galat> {
 
     if opsi.tanggal.ada() {
         if let Err(e) = salin_tanggal(&jalur_keluaran, &tanggal_asli, opsi) {
-            peringatan.push(format!("Tanggal berkas tidak bisa dipertahankan: {e}"));
+            peringatan.push(format!("Could not keep file dates: {e}"));
         }
     }
 
     let ukuran_hasil = fs::metadata(&jalur_keluaran)
-        .map_err(|e| galat_io("Berkas keluaran tidak terbaca", &jalur_keluaran, e))?
+        .map_err(|e| galat_io("Cannot read output file", &jalur_keluaran, e))?
         .len();
 
     let dimensi_hasil = baca_ukuran(&jalur_keluaran).ok().map(|u| u.tampak());
@@ -255,13 +255,13 @@ fn sama_jalur(a: &Path, b: &Path) -> bool {
 pub(crate) fn deteksi_format(jalur: &Path) -> Result<FormatKeluaran, Galat> {
     let reader = ImageReader::open(jalur)
         .and_then(|r| r.with_guessed_format())
-        .map_err(|e| galat_io("Berkas tidak bisa dibaca", jalur, e))?;
+        .map_err(|e| galat_io("Cannot read file", jalur, e))?;
     match reader.format() {
         Some(ImageFormat::Jpeg) => Ok(FormatKeluaran::Jpeg),
         Some(ImageFormat::Png) => Ok(FormatKeluaran::Png),
         Some(ImageFormat::WebP) => Ok(FormatKeluaran::WebP),
         Some(ImageFormat::Tiff) => Ok(FormatKeluaran::Tiff),
-        _ => Err(galat(format!("Format gambar tidak didukung: {}", jalur.display()))),
+        _ => Err(galat(format!("Unsupported image format: {}", jalur.display()))),
     }
 }
 
@@ -269,9 +269,9 @@ pub(crate) fn deteksi_format(jalur: &Path) -> Result<FormatKeluaran, Galat> {
 pub fn baca_ukuran(jalur: &Path) -> Result<UkuranAsli, Galat> {
     let mut decoder = ImageReader::open(jalur)
         .and_then(|r| r.with_guessed_format())
-        .map_err(|e| galat_io("Berkas tidak bisa dibaca", jalur, e))?
+        .map_err(|e| galat_io("Cannot read file", jalur, e))?
         .into_decoder()
-        .map_err(|e| galat(format!("Gambar rusak atau tidak didukung ({}): {e}", jalur.display())))?;
+        .map_err(|e| galat(format!("Corrupt or unsupported image ({}): {e}", jalur.display())))?;
     let (lebar, tinggi) = decoder.dimensions();
     let terputar_metadata = matches!(
         decoder.orientation(),

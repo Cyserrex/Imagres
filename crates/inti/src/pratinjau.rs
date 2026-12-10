@@ -29,7 +29,7 @@ impl Pratinjau {
 }
 
 pub fn pratinjau(masukan: &Path, opsi: &Opsi) -> Result<Pratinjau, Galat> {
-    let isi = fs::read(masukan).map_err(|e| galat_io("Berkas tidak bisa dibaca", masukan, e))?;
+    let isi = fs::read(masukan).map_err(|e| galat_io("Cannot read file", masukan, e))?;
     let ukuran_asli = isi.len() as u64;
     let format_masukan = deteksi_format(masukan)?;
     let konversi = match opsi.format {
@@ -45,7 +45,7 @@ pub fn pratinjau(masukan: &Path, opsi: &Opsi) -> Result<Pratinjau, Galat> {
         Err(g) if params.jpeg.progressive && g.0.starts_with("Internal JPEG error") => {
             let mut p = params;
             p.jpeg.progressive = false;
-            peringatan.push("Disimpan sebagai JPEG non-progresif (mode progresif gagal untuk gambar ini)".to_owned());
+            peringatan.push("Saved as baseline (non-progressive) JPEG: progressive encoding failed for this image".to_owned());
             jalankan(isi, opsi, p, konversi, ukuran_asli)?
         }
         Err(g) => return Err(g),
