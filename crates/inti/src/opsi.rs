@@ -3,8 +3,10 @@
 
 use std::path::PathBuf;
 
+use serde::{Deserialize, Serialize};
+
 /// Format keluaran. `SamaDenganMasukan` = tidak ada konversi.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum FormatKeluaran {
     #[default]
     SamaDenganMasukan,
@@ -27,7 +29,7 @@ impl FormatKeluaran {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum ChromaJpeg {
     #[default]
     Otomatis,
@@ -37,7 +39,7 @@ pub enum ChromaJpeg {
     Cs411,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum MetodeTiff {
     TanpaKompresi,
     Lzw,
@@ -46,7 +48,7 @@ pub enum MetodeTiff {
     Packbits,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum LevelDeflateTiff {
     Cepat,
     #[default]
@@ -55,7 +57,7 @@ pub enum LevelDeflateTiff {
 }
 
 /// Mode resize. Padanan `ResizeMode` C++ (tanpa `NO_RESIZE`: itu `Option::None`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Resize {
     /// Lebar x tinggi tepat (piksel).
     Dimensi { lebar: u32, tinggi: u32 },
@@ -67,14 +69,14 @@ pub enum Resize {
     TinggiTetap(u32),
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OpsiResize {
     pub mode: Resize,
     /// Jangan perbesar gambar yang sudah lebih kecil dari target.
     pub jangan_perbesar: bool,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SatuanUkuranMaks {
     Byte,
     Kb,
@@ -83,7 +85,7 @@ pub enum SatuanUkuranMaks {
     Persen,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum ModeKompresi {
     /// Kompres dengan kualitas tetap per format.
     #[default]
@@ -93,7 +95,7 @@ pub enum ModeKompresi {
 }
 
 /// Ke mana berkas asli dibawa sesudah berhasil dikompres.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum NasibAsli {
     /// Recycle Bin (bisa dipulihkan).
     KeSampah,
@@ -102,7 +104,7 @@ pub enum NasibAsli {
 }
 
 /// Tanggal berkas asli mana yang disalin ke hasil.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct PertahankanTanggal {
     pub dibuat: bool,
     pub diubah: bool,
@@ -119,7 +121,8 @@ impl PertahankanTanggal {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Opsi {
     // --- keluaran ---
     /// Folder keluaran. Diabaikan bila `folder_sama_dengan_masukan`.
@@ -190,5 +193,29 @@ pub fn ukuran_maks_byte(nilai: u64, satuan: SatuanUkuranMaks, ukuran_asli: u64) 
         SatuanUkuranMaks::Byte => nilai,
         SatuanUkuranMaks::Kb => nilai.saturating_mul(1 << 10),
         SatuanUkuranMaks::Mb => nilai.saturating_mul(1 << 20),
+    }
+}
+
+#[cfg(test)]
+mod uji {
+    use super::*;
+
+    #[test]
+    fn opsi_bolak_balik_json_dan_kolom_hilang_pakai_bawaan() {
+        let opsi = Opsi {
+            format: FormatKeluaran::WebP,
+            mode: ModeKompresi::UkuranMaks { nilai: 500, satuan: SatuanUkuranMaks::Kb },
+            resize: Some(OpsiResize { mode: Resize::SisiPanjang(1920), jangan_perbesar: true }),
+            nasib_asli: Some(NasibAsli::KeSampah),
+            ..Opsi::default()
+        };
+        let json = serde_json::to_string(&opsi).unwrap();
+        let balik: Opsi = serde_json::from_str(&json).unwrap();
+        assert_eq!(format!("{opsi:?}"), format!("{balik:?}"));
+
+        // Pengaturan lama yang belum punya kolom baru tetap terbaca.
+        let sebagian: Opsi = serde_json::from_str(r#"{"jpeg_kualitas": 55}"#).unwrap();
+        assert_eq!(sebagian.jpeg_kualitas, 55);
+        assert_eq!(sebagian.png_kualitas, Opsi::default().png_kualitas);
     }
 }

@@ -39,6 +39,9 @@ pub struct Hasil {
     pub ukuran_hasil: u64,
     /// Masalah non-fatal (mis. berkas asli gagal dipindah ke sampah).
     pub peringatan: Vec<String>,
+    /// Lebar x tinggi seperti tampak (rotasi EXIF diterapkan); None bila tak terbaca.
+    pub dimensi_asli: Option<(u32, u32)>,
+    pub dimensi_hasil: Option<(u32, u32)>,
 }
 
 impl Hasil {
@@ -62,11 +65,11 @@ impl fmt::Display for Galat {
 
 impl std::error::Error for Galat {}
 
-fn galat(pesan: impl Into<String>) -> Galat {
+pub(crate) fn galat(pesan: impl Into<String>) -> Galat {
     Galat(pesan.into())
 }
 
-fn galat_io(konteks: &str, jalur: &Path, e: io::Error) -> Galat {
+pub(crate) fn galat_io(konteks: &str, jalur: &Path, e: io::Error) -> Galat {
     Galat(format!("{konteks} ({}): {e}", jalur.display()))
 }
 
@@ -83,6 +86,7 @@ pub fn kompres_satu(masukan: &Path, opsi: &Opsi) -> Result<Hasil, Galat> {
         return Err(galat(format!("Bukan berkas: {}", masukan.display())));
     }
     let ukuran_asli = meta.len();
+    let dimensi_asli = baca_ukuran(masukan).ok().map(|u| u.tampak());
     let tanggal_asli = TanggalAsli {
         dibuat: meta.created().ok(),
         diubah: meta.modified().ok(),
@@ -142,12 +146,15 @@ pub fn kompres_satu(masukan: &Path, opsi: &Opsi) -> Result<Hasil, Galat> {
         if jalur_keluaran.exists() {
             // Tujuan sudah ada (bisa jadi berkas asli itu sendiri): biarkan apa adanya.
             let ukuran_hasil = fs::metadata(&jalur_keluaran).map(|m| m.len()).unwrap_or(ukuran_asli);
+            let dimensi_hasil = baca_ukuran(&jalur_keluaran).ok().map(|u| u.tampak());
             return Ok(Hasil {
                 status: Status::Dilewati,
                 jalur_hasil: jalur_keluaran,
                 ukuran_asli,
                 ukuran_hasil,
                 peringatan,
+                dimensi_asli,
+                dimensi_hasil,
             });
         }
         fs::copy(masukan, &jalur_keluaran)
@@ -200,12 +207,15 @@ pub fn kompres_satu(masukan: &Path, opsi: &Opsi) -> Result<Hasil, Galat> {
         .map_err(|e| galat_io("Berkas keluaran tidak terbaca", &jalur_keluaran, e))?
         .len();
 
+    let dimensi_hasil = baca_ukuran(&jalur_keluaran).ok().map(|u| u.tampak());
     Ok(Hasil {
         status: if lebih_besar { Status::Dilewati } else { Status::Terkompres },
         jalur_hasil: jalur_keluaran,
         ukuran_asli,
         ukuran_hasil,
         peringatan,
+        dimensi_asli,
+        dimensi_hasil,
     })
 }
 
@@ -242,7 +252,7 @@ fn sama_jalur(a: &Path, b: &Path) -> bool {
 }
 
 /// Format dari isi berkas (bukan ekstensi).
-fn deteksi_format(jalur: &Path) -> Result<FormatKeluaran, Galat> {
+pub(crate) fn deteksi_format(jalur: &Path) -> Result<FormatKeluaran, Galat> {
     let reader = ImageReader::open(jalur)
         .and_then(|r| r.with_guessed_format())
         .map_err(|e| galat_io("Berkas tidak bisa dibaca", jalur, e))?;
@@ -271,7 +281,7 @@ pub fn baca_ukuran(jalur: &Path) -> Result<UkuranAsli, Galat> {
 }
 
 /// Padanan `CImage::getCSParameters`.
-fn parameter_libcaesium(masukan: &Path, opsi: &Opsi) -> Result<CSParameters, Galat> {
+pub(crate) fn parameter_libcaesium(masukan: &Path, opsi: &Opsi) -> Result<CSParameters, Galat> {
     let mut p = CSParameters::new();
     p.keep_metadata = opsi.pertahankan_metadata;
     p.jpeg.quality = opsi.jpeg_kualitas;
@@ -311,7 +321,7 @@ fn parameter_libcaesium(masukan: &Path, opsi: &Opsi) -> Result<CSParameters, Gal
     Ok(p)
 }
 
-fn tipe_libcaesium(f: FormatKeluaran) -> SupportedFileTypes {
+pub(crate) fn tipe_libcaesium(f: FormatKeluaran) -> SupportedFileTypes {
     match f {
         FormatKeluaran::Jpeg => SupportedFileTypes::Jpeg,
         FormatKeluaran::Png => SupportedFileTypes::Png,

@@ -303,3 +303,42 @@ fn batch_paralel_dan_batal() {
     let hasil = kompres_banyak(&berkas, &opsi, &batal, |_, _| {});
     assert!(hasil.iter().all(|h| matches!(h, HasilBatch::Dibatalkan)));
 }
+
+#[test]
+fn pratinjau_sama_dengan_hasil_nyata_dan_tidak_menulis() {
+    let s = sandbox();
+    let asli = s.masuk.join("foto.jpg");
+    tulis_jpeg(&asli, 1024, 768, 98);
+    let opsi = Opsi {
+        resize: Some(OpsiResize { mode: Resize::SisiPanjang(640), jangan_perbesar: true }),
+        ..opsi_ke(&s.keluar)
+    };
+
+    let p = pratinjau(&asli, &opsi).unwrap();
+    assert!(!s.keluar.exists(), "pratinjau tidak boleh menulis ke folder keluaran");
+    assert_eq!(isi_folder(&s.masuk), vec!["foto.jpg"]);
+    assert_eq!(p.format, FormatKeluaran::Jpeg);
+    assert!(!p.akan_dilewati);
+
+    let h = kompres_satu(&asli, &opsi).unwrap();
+    assert_eq!(p.ukuran_hasil(), h.ukuran_hasil, "angka pratinjau harus sama dengan hasil nyata");
+    assert_eq!(h.dimensi_asli, Some((1024, 768)));
+    assert_eq!(h.dimensi_hasil, Some((640, 480)));
+}
+
+#[test]
+fn pratinjau_konversi_dan_mode_ukuran() {
+    let s = sandbox();
+    let asli = s.masuk.join("layar.png");
+    tulis_png(&asli, 800, 600);
+
+    let p = pratinjau(&asli, &Opsi { format: FormatKeluaran::WebP, ..opsi_ke(&s.keluar) }).unwrap();
+    assert_eq!(p.format, FormatKeluaran::WebP);
+    let fmt = image::guess_format(&p.byte).unwrap();
+    assert_eq!(fmt, ImageFormat::WebP);
+
+    let batas = 40 * 1024;
+    let opsi = Opsi { mode: ModeKompresi::UkuranMaks { nilai: 40, satuan: SatuanUkuranMaks::Kb }, format: FormatKeluaran::Jpeg, ..opsi_ke(&s.keluar) };
+    let p = pratinjau(&asli, &opsi).unwrap();
+    assert!(p.ukuran_hasil() <= batas, "{} > {batas}", p.ukuran_hasil());
+}

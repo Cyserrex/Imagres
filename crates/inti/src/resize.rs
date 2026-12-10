@@ -17,7 +17,7 @@ pub struct UkuranAsli {
 
 impl UkuranAsli {
     /// Ukuran seperti yang dilihat pengguna (sumbu ditukar bila terputar).
-    fn tampak(&self) -> (u32, u32) {
+    pub fn tampak(&self) -> (u32, u32) {
         if self.terputar_metadata {
             (self.tinggi, self.lebar)
         } else {
