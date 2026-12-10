@@ -2,58 +2,87 @@
 
 # Imagres
 
-Imagres is a Windows image compressor for JPEG, PNG, WebP and TIFF. It reduces file size (and,
-optionally, resolution) while keeping the visual quality of your pictures. It ships as a desktop
-app (`Imagres.exe`) and a command-line tool (`imagres-cli.exe`), both built on the same engine.
+Make JPEG, PNG, WebP and TIFF images smaller without visible quality loss. Imagres is a free and
+open source image compressor for Windows, available as a desktop app and a command-line tool.
+Everything runs on your computer: nothing is uploaded and nothing is tracked.
 
-> [!NOTE]
-> Imagres is young (0.x versions). Please report problems in
-> [Issues](https://github.com/Cyserrex/Imagres/issues).
+**[Download](https://github.com/Cyserrex/Imagres/releases/latest)** ·
+[Website](https://www.cyserrex.com/imagres) ·
+[Report a problem](https://github.com/Cyserrex/Imagres/issues)
+
+![Imagres main window: file list, side-by-side preview and compression options](assets/screenshot.png)
 
 ## Download
 
-Get the latest build from [Releases](https://github.com/Cyserrex/Imagres/releases):
+Get the latest version from [Releases](https://github.com/Cyserrex/Imagres/releases/latest):
 
-- `Imagres-<version>-Setup.exe`: installer (per user by default, no admin rights needed)
-- `Imagres.exe`, `imagres-cli.exe`: portable executables
-- `SHA256SUMS.txt`: checksums of all the files above
+| File | Use it for |
+|---|---|
+| `Imagres-<version>-Setup.exe` | Installer. No admin rights needed; adds the right-click menu |
+| `Imagres.exe` | Desktop app without installing |
+| `imagres-cli.exe` | Command line, scripts and automation |
+| `SHA256SUMS.txt` | Checksums of the files above |
 
-Requires Windows 10 (1809) or later, 64-bit. Other platforms are not planned.
+Requires Windows 10 (1809) or later, 64-bit. The files are not code-signed yet, so Windows
+SmartScreen may ask for confirmation the first time you run them.
+
+## Which mode should I use?
+
+| You want | Mode | What to expect |
+|---|---|---|
+| The smallest file that still looks the same | **Visually lossless (automatic)** | About 25% smaller JPEGs and 54% smaller PNGs in our test*. Slower: a few seconds per photo |
+| Not a single pixel changed | **Lossless** | Large savings on PNG, only a few percent on JPEG |
+| Fast, predictable results | **High quality** (default) or another preset | Much smaller files; differences may be visible when you zoom in |
+| A size limit, such as 500 KB for a form | **Maximum output size** | The best quality that fits |
+
+<sub>* 40 JPEG and 26 PNG files that ship with Windows and common apps. Your results will vary.</sub>
+
+**How the automatic mode works.** For each image, Imagres tries two JPEG encoders (mozjpeg and
+Google's jpegli) or the matching PNG/WebP encoder at different qualities, plus lossless
+compression, and keeps the smallest result that passes. To pass, every part of the full image
+must score at least 90 on [SSIMULACRA2](https://github.com/cloudinary/ssimulacra2), the level its
+authors describe as visually lossless. It is a model of human vision, not a guarantee; use the
+preview to judge for yourself.
 
 ## Features
 
-- Lossy and lossless compression for JPEG, PNG, WebP and TIFF (via libcaesium: mozjpeg, oxipng,
-  libimagequant, libwebp)
-- **Visually lossless** mode: for each image, finds the smallest file that still looks identical.
-  Candidates from mozjpeg, jpegli and lossless compression compete, and the winner is checked on
-  the full image with the [SSIMULACRA2](https://github.com/cloudinary/ssimulacra2) metric (score
-  of at least 90 in every part of the image)
-- Choice of JPEG encoder (mozjpeg or Google's jpegli) and optional Zopfli compression for PNG
-- **Max output size** mode: the best quality under a size limit (bytes, KB, MB or % of the original)
-- Convert between formats; resize by dimensions, percentage, long/short edge or fixed width/height
-- **Preview** with zoom, side by side or with a draggable compare slider, computed in memory with
-  exactly the same settings as the real run
-- **Explorer right-click menu**: *Imagres > Compress now* or *Open in Imagres* on images and folders
-  (optional in the installer; on Windows 11 it is under *Show more options*)
-- Quality presets, from *Best quality* to *Smallest size*
-- Output to another folder (optionally keeping the folder structure), a filename suffix, or in place
-- Keep metadata but **remove the GPS location** (EXIF and XMP), in place, without rewriting the
-  other metadata
-- Keep original file dates; move originals to the Recycle Bin or delete them afterwards
-- Import whole folders with filters (subfolders, file size, filename regex); drag and drop from Explorer
-- Parallel compression with cancellation; actions when finished (open folder, close, sleep, shut down)
-- English and Indonesian user interface, light and dark theme
-- Built-in updater that verifies the installer's SHA-256 before running it
-- **No telemetry**: the only network request is the optional update check to the GitHub API
+**Compression**
+- JPEG, PNG, WebP and TIFF, with conversion between them
+- Quality presets, separate settings per format, choice of JPEG encoder, optional Zopfli for PNG
+- Resize by dimensions, percentage, long or short edge, or fixed width or height
+
+**Preview**
+- Original and result side by side, or under a draggable compare slider, with zoom
+- Uses the same settings as the real run, so the size you see is the size you get (Zopfli, if
+  enabled, makes the real file a little smaller)
+
+**Privacy and metadata**
+- No telemetry. The only network request is the optional update check on GitHub
+- Remove the GPS location and keep the rest of the metadata, or remove it all
+- Keep the original file dates
+
+**Everyday use**
+- Right-click images or folders in Explorer: *Imagres > Compress now* or *Open in Imagres*
+  (under *Show more options* on Windows 11)
+- Drag and drop, whole folders, filters by size or file name
+- Save next to the original with a suffix, to another folder, or in place
+- Originals can go to the Recycle Bin. Files are replaced only after the new one is complete
+- English and Indonesian, light and dark theme, built-in updater with checksum verification
 
 ## Command line
 
 ```powershell
-imagres-cli -o out photos\ -r --long-edge 1920 --max-size 500KB
-imagres-cli --same-folder --suffix _small -q 75 photos\ --include-regex "\.jpe?g$"
-imagres-cli -o out --format webp --dry-run --json image.png
-imagres-cli -o out --strip-gps photos\
-imagres-cli -o out --visually-lossless --zopfli photos\
+# Smallest files that still look the same
+imagres-cli -o out --visually-lossless photos\
+
+# Every photo in a folder tree: at most 1920 px and 500 KB
+imagres-cli -o out -r --long-edge 1920 --max-size 500KB photos\
+
+# Convert to WebP and remove the location
+imagres-cli -o out --format webp --strip-gps photo.jpg
+
+# Show what would happen, as JSON, without writing anything
+imagres-cli -o out --dry-run --json image.png
 ```
 
 Run `imagres-cli --help` for all options. Exit codes: `0` everything compressed or skipped,
@@ -72,9 +101,9 @@ Imagres is distributed under the same license: **GPL-3.0**, see [LICENSE](LICENS
 affiliated with or endorsed by the Caesium project. Please report Imagres issues here, not upstream.
 The original C++/Qt code is available in this repository's history before the Rust rewrite.
 
-## Behavior notes
+## Differences from Caesium
 
-Imagres follows Caesium 2.8.5 closely. Intentional differences:
+Imagres started as a port of Caesium 2.8.5. Where it behaves differently on purpose:
 
 - **Safer overwrite.** The compressed result is written to a temporary file in the output folder
   and then moved over the target in a single rename. Caesium deleted the target first and then
@@ -87,6 +116,7 @@ Imagres follows Caesium 2.8.5 closely. Intentional differences:
 - **Resizing portrait photos.** All sizes refer to the image as you see it, after the EXIF
   rotation. Removing metadata keeps the orientation, so photos do not end up sideways.
 - **Transparency** becomes white when converting to JPEG.
+- **Animated PNG** files stay animated; if an animation cannot be kept, Imagres says so.
 - **Progressive JPEG fallback.** When mozjpeg is compiled with GCC (the `windows-gnu` toolchain),
   it rejects some real-world JPEGs in progressive mode (`Internal JPEG error: 40`, 3 of 40 stock
   Windows JPEGs in our tests). Imagres then retries the file as baseline JPEG and reports a
@@ -144,7 +174,8 @@ cargo build --release
 cargo test --workspace
 ```
 
-The first build compiles libcaesium, its C dependencies and Slint, and takes several minutes.
+The first build compiles libcaesium, jpegli and Slint, and takes several minutes (up to half an
+hour on a small machine).
 Outputs: `target\release\Imagres.exe` and `target\release\imagres-cli.exe`.
 
 The tests write real images into temporary folders. They never use the Recycle Bin, and they
@@ -162,11 +193,12 @@ The release contains `Imagres.exe`, `imagres-cli.exe`, the installer `Imagres-<v
 built with [Inno Setup 6](https://jrsoftware.org/isinfo.php) from
 [`installer/imagres.iss`](installer/imagres.iss), and `SHA256SUMS.txt`. The checksums cover the
 installer too: the built-in updater refuses any installer whose checksum is missing or does not
-match. To build the installer locally:
+match. CI also refuses to publish an executable that needs a separate C++ runtime. Running the
+workflow manually (`workflow_dispatch`) tests the release build without publishing. To build the installer locally:
 
 ```powershell
 cargo build --release
-ISCC.exe /DVersi=0.1.0 installer\imagres.iss   # output in installer\Output\
+ISCC.exe /DVersi=0.1.4 installer\imagres.iss   # output in installer\Output\
 ```
 
 The icon is generated by [`assets/buat_ikon.ps1`](assets/buat_ikon.ps1)
