@@ -282,3 +282,47 @@ fn gagal_kode_1() {
 fn versi() {
     cli().arg("--version").assert().success().stdout(predicate::str::contains(env!("CARGO_PKG_VERSION")));
 }
+
+/// EXIF minimal: GPS IFD berisi GPSLatitudeRef="S".
+fn exif_gps() -> Vec<u8> {
+    let mut t = b"II*\0".to_vec();
+    t.extend_from_slice(&8u32.to_le_bytes());
+    t.extend_from_slice(&1u16.to_le_bytes());
+    t.extend_from_slice(&0x8825u16.to_le_bytes()); // penunjuk GPS IFD
+    t.extend_from_slice(&4u16.to_le_bytes());
+    t.extend_from_slice(&1u32.to_le_bytes());
+    t.extend_from_slice(&26u32.to_le_bytes());
+    t.extend_from_slice(&0u32.to_le_bytes());
+    t.extend_from_slice(&1u16.to_le_bytes());
+    t.extend_from_slice(&1u16.to_le_bytes()); // GPSLatitudeRef
+    t.extend_from_slice(&2u16.to_le_bytes());
+    t.extend_from_slice(&2u32.to_le_bytes());
+    t.extend_from_slice(b"S\0\0\0");
+    t.extend_from_slice(&0u32.to_le_bytes());
+    t
+}
+
+#[test]
+fn strip_gps_membuang_lokasi_saja() {
+    let s = sandbox();
+    let asli = s.masuk.join("hp.jpg");
+    tulis_jpeg(&asli, 400, 300);
+    let jpg = std::fs::read(&asli).unwrap();
+    let exif = exif_gps();
+    let mut b = jpg[..2].to_vec();
+    b.extend_from_slice(&[0xFF, 0xE1]);
+    b.extend_from_slice(&((exif.len() + 8) as u16).to_be_bytes());
+    b.extend_from_slice(b"Exif\0\0");
+    b.extend_from_slice(&exif);
+    b.extend_from_slice(&jpg[2..]);
+    std::fs::write(&asli, &b).unwrap();
+
+    let keluar = |sub: &str| s.keluar.join(sub);
+    cli().args(["-o"]).arg(keluar("biasa")).arg(&asli).assert().success();
+    cli().args(["--strip-gps", "-o"]).arg(keluar("bersih")).arg(&asli).assert().success();
+    let baca = |sub: &str| std::fs::read(keluar(sub).join("hp.jpg")).unwrap();
+    assert!(imagres_inti::gps::ada_gps(&baca("biasa")), "tanpa opsi GPS ikut tersalin");
+    assert!(!imagres_inti::gps::ada_gps(&baca("bersih")));
+
+    cli().args(["--strip-gps", "--strip-metadata", "-o"]).arg(keluar("x")).arg(&asli).assert().code(2);
+}

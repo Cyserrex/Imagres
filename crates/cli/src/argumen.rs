@@ -87,6 +87,10 @@ pub struct Cli {
     #[arg(long, help_heading = "Quality")]
     pub strip_metadata: bool,
 
+    /// Keep metadata but remove the GPS location (EXIF and XMP)
+    #[arg(long, help_heading = "Quality", conflicts_with = "strip_metadata")]
+    pub strip_gps: bool,
+
     /// JPEG chroma subsampling
     #[arg(long, value_enum, default_value = "auto", value_name = "MODE", help_heading = "Quality")]
     pub chroma: ArgChroma,

@@ -4,6 +4,7 @@
 //! Recycle Bin, menghapus) ada di sini supaya bisa diuji tanpa membuka jendela.
 
 pub mod batch;
+pub mod gps;
 pub mod impor;
 pub mod kompres;
 pub mod opsi;

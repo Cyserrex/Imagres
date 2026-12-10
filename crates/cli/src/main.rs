@@ -55,6 +55,7 @@ fn bangun_opsi(cli: &Cli) -> Opsi {
         mode: cli.max_size.unwrap_or(ModeKompresi::Kualitas),
         lossless: cli.lossless,
         pertahankan_metadata: !cli.strip_metadata,
+        hapus_gps: cli.strip_gps,
         jpeg_kualitas: cli.jpeg_quality.or(q).unwrap_or(bawaan.jpeg_kualitas),
         jpeg_chroma: cli.chroma.into(),
         jpeg_progresif: !cli.no_progressive,

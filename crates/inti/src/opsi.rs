@@ -144,6 +144,8 @@ pub struct Opsi {
     pub mode: ModeKompresi,
     pub lossless: bool,
     pub pertahankan_metadata: bool,
+    /// Bila metadata dipertahankan: tetap buang lokasi GPS (EXIF dan XMP).
+    pub hapus_gps: bool,
     pub jpeg_kualitas: u32,
     pub jpeg_chroma: ChromaJpeg,
     pub jpeg_progresif: bool,
@@ -173,6 +175,7 @@ impl Default for Opsi {
             mode: ModeKompresi::Kualitas,
             lossless: false,
             pertahankan_metadata: true,
+            hapus_gps: false,
             jpeg_kualitas: 80,
             jpeg_chroma: ChromaJpeg::Otomatis,
             jpeg_progresif: true,

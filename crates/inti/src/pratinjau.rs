@@ -51,6 +51,10 @@ pub fn pratinjau(masukan: &Path, opsi: &Opsi) -> Result<Pratinjau, Galat> {
         Err(g) => return Err(g),
     };
 
+    let mut byte = byte;
+    if opsi.pertahankan_metadata && opsi.hapus_gps {
+        crate::gps::hapus_gps(&mut byte);
+    }
     let akan_dilewati = opsi.lewati_jika_lebih_besar && byte.len() as u64 >= ukuran_asli;
     Ok(Pratinjau { byte, format, ukuran_asli, akan_dilewati, peringatan })
 }

@@ -632,3 +632,6 @@ msgstr "Ukuran terkecil"
 
 msgid "Custom"
 msgstr "Kustom"
+
+msgid "Remove location (GPS) from metadata"
+msgstr "Hapus lokasi (GPS) dari metadata"

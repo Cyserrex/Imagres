@@ -152,6 +152,7 @@ pub fn opsi_bawaan() -> Opsi {
         folder_sama_dengan_masukan: true,
         akhiran: "_compressed".to_owned(),
         pertahankan_struktur: true,
+        hapus_gps: true,
         ..Opsi::default()
     }
 }
@@ -300,6 +301,7 @@ mod uji {
         assert!(p.opsi.folder_sama_dengan_masukan);
         assert_eq!(p.opsi.akhiran, "_compressed");
         assert!(p.opsi.pertahankan_struktur);
+        assert!(p.opsi.hapus_gps);
         // Bawaan ini aman: tidak menimpa berkas asli.
         assert!(crate::bahaya::periksa(&p.opsi, &[PathBuf::from(r"D:.jpg")]).is_empty());
         // Inti (dipakai CLI) tidak ikut berubah.

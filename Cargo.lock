@@ -2599,6 +2599,7 @@ name = "imagres_inti"
 version = "0.1.2"
 dependencies = [
  "image",
+ "kamadak-exif",
  "libcaesium",
  "rayon",
  "regex",

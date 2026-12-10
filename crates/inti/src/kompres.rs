@@ -133,6 +133,12 @@ pub fn kompres_satu(masukan: &Path, opsi: &Opsi) -> Result<Hasil, Galat> {
         }
     }
 
+    if opsi.pertahankan_metadata && opsi.hapus_gps {
+        if let Err(e) = crate::gps::hapus_gps_berkas(&temp) {
+            return Err(galat_io("Cannot remove GPS location", &temp, e));
+        }
+    }
+
     let ukuran_temp = fs::metadata(&temp).map_err(|e| galat_io("Cannot read compressed result", &temp, e))?.len();
     let lebih_besar = opsi.lewati_jika_lebih_besar && ukuran_temp >= ukuran_asli;
     // true bila berkas asli sudah tidak ada di tempat semula (tertimpa hasil).
@@ -160,6 +166,12 @@ pub fn kompres_satu(masukan: &Path, opsi: &Opsi) -> Result<Hasil, Galat> {
         fs::copy(masukan, &jalur_keluaran)
             .map_err(|e| galat_io("Cannot write output file", &jalur_keluaran, e))?;
         drop(temp);
+        // Salinan berkas asli: lokasi juga dibuang (berkas asli tidak disentuh).
+        if opsi.pertahankan_metadata && opsi.hapus_gps {
+            if let Err(e) = crate::gps::hapus_gps_berkas(&jalur_keluaran) {
+                peringatan.push(format!("Could not remove GPS location: {e}"));
+            }
+        }
     } else {
         let tujuan_adalah_asli = sama_jalur(&jalur_keluaran, masukan);
         if jalur_keluaran.exists() && opsi.folder_sama_dengan_masukan && opsi.nasib_asli != Some(NasibAsli::Hapus) {

@@ -11,6 +11,7 @@ export struct OpsiUi {
     ukuran-maks-satuan: int,
     lossless: bool,
     metadata: bool,
+    hapus-gps: bool,
     jpeg-kualitas: int,
     jpeg-chroma: int,
     jpeg-progresif: bool,
@@ -135,6 +136,12 @@ export component PanelOpsi inherits TabWidget {
                     checked <=> root.opsi.metadata;
                     enabled: root.bebas;
                 }
+            }
+            // Tanpa metadata, lokasi sudah ikut terbuang: opsi ini hanya relevan bila metadata dipertahankan.
+            CheckBox {
+                text: @tr("Remove location (GPS) from metadata");
+                checked <=> root.opsi.hapus-gps;
+                enabled: root.bebas && root.opsi.metadata;
             }
             Bingkai {
                 judul: "JPEG";
