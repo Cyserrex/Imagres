@@ -1,0 +1,18 @@
+[package]
+name = "imagres_inti"
+description = "Inti Imagres: alur kompresi gambar di atas libcaesium, tanpa UI"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+libcaesium = "0.21.2"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "tiff"] }
+tempfile = "3"
+trash = "5"
+rayon = "1"
+
+[dev-dependencies]
+tempfile = "3"
+image ={ version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "tiff"] }
