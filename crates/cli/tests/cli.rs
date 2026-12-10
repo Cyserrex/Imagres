@@ -326,3 +326,23 @@ fn strip_gps_membuang_lokasi_saja() {
 
     cli().args(["--strip-gps", "--strip-metadata", "-o"]).arg(keluar("x")).arg(&asli).assert().code(2);
 }
+
+#[test]
+fn visually_lossless_melaporkan_skor_dan_encoder_bisa_dipilih() {
+    let s = sandbox();
+    let asli = s.masuk.join("foto.jpg");
+    tulis_jpeg(&asli, 500, 400);
+    let baca = |arg: &[&str], sub: &str| -> serde_json::Value {
+        let k = cli().args(arg).arg("--json").arg("-o").arg(s.keluar.join(sub)).arg(&asli).assert().success();
+        let teks = String::from_utf8(k.get_output().stdout.clone()).unwrap();
+        serde_json::from_str(teks.lines().next().unwrap()).unwrap()
+    };
+    let v = baca(&["--visually-lossless"], "visual");
+    assert!(v["visual_score"].as_f64().unwrap() >= 90.0, "{v}");
+    assert!(baca(&["-q", "85"], "biasa").get("visual_score").is_none());
+    let (m, j) = (baca(&["--jpeg-encoder", "mozjpeg"], "m"), baca(&["--jpeg-encoder", "jpegli"], "j"));
+    assert_ne!(m["output_size"], j["output_size"], "encoder benar-benar berganti");
+    for konflik in [["--lossless", "--zopfli"], ["--max-size", "50KB"], ["-q", "80"]] {
+        cli().arg("--visually-lossless").args(konflik).arg("-o").arg(s.keluar.join("x")).arg(&asli).assert().code(2);
+    }
+}

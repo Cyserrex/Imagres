@@ -6,7 +6,7 @@ use std::io::Cursor;
 use std::path::Path;
 
 use image::{DynamicImage, ImageDecoder, ImageReader};
-use imagres_inti::Opsi;
+use imagres_inti::{FormatKeluaran, Opsi};
 use slint::{Rgba8Pixel, SharedPixelBuffer};
 
 use crate::terjemah::{tr, trf};
@@ -67,11 +67,19 @@ pub struct HasilPratinjau {
 /// Kerjakan di thread latar: dekode asli (bila diminta) + kompres di memori + dekode hasil.
 pub fn buat(jalur: &Path, opsi: &Opsi, dengan_asli: bool) -> HasilPratinjau {
     let asli = dengan_asli.then(|| dekode_berkas(jalur).map_err(|e| trf("Cannot open image: {0}", &[&e])));
-    let hasil = match imagres_inti::pratinjau(jalur, opsi) {
-        Ok(p) => match dekode_byte(&p.byte) {
+    // Zopfli bisa memakan menit dan tidak mengubah piksel: dilewati di sini,
+    // keterangan pratinjau menyebut ukurannya "before Zopfli".
+    let zopfli = opsi.png_zopfli;
+    let opsi = Opsi { png_zopfli: false, ..opsi.clone() };
+    let hasil = match imagres_inti::pratinjau(jalur, &opsi) {
+        Ok(mut p) => {
+            // Zopfli masih bisa membuatnya lebih kecil dari aslinya: belum tentu dilewati.
+            p.akan_dilewati &= !(zopfli && p.format == FormatKeluaran::Png);
+            match dekode_byte(&p.byte) {
             Ok(g) => Ok((g, p)),
             Err(e) => Err(trf("Cannot display result: {0}", &[&e])),
-        },
+        }
+        }
         Err(e) => Err(if e.0.is_empty() { tr("Compression failed") } else { e.0 }),
     };
     HasilPratinjau { asli, hasil }

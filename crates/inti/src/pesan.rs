@@ -10,3 +10,5 @@ pub const GAGAL_TANGGAL: &str = "Could not keep file dates";
 pub fn non_progresif() -> String {
     format!("{NON_PROGRESIF}: progressive encoding failed for this image")
 }
+
+pub const ANIMASI_HILANG: &str = "Only the first frame was kept: the animation cannot be preserved with these options";

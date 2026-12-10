@@ -2,7 +2,7 @@
 //! beberapa perbaikan yang disengaja (lihat komentar BEDA).
 //!
 //! Prinsip keamanan data:
-//! - libcaesium selalu menulis ke berkas temp di folder keluaran, tidak pernah
+//! - Hasil selalu ditulis ke berkas temp di folder keluaran, tidak pernah
 //!   langsung ke tujuan. Gagal di tengah = tujuan tidak tersentuh, temp terhapus.
 //! - Hasil dipasang dengan rename (MoveFileEx REPLACE_EXISTING), jadi pada
 //!   volume yang sama tidak ada jeda "lama sudah hilang, baru belum ada".
@@ -11,6 +11,7 @@ use std::fmt;
 use std::fs::{self, File, FileTimes};
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::AtomicBool;
 use std::time::SystemTime;
 
 use image::metadata::Orientation;
@@ -19,9 +20,11 @@ use caesium::parameters::{ChromaSubsampling, CSParameters, TiffCompression, Tiff
 use caesium::SupportedFileTypes;
 
 use crate::opsi::{
-    ukuran_maks_byte, ChromaJpeg, FormatKeluaran, LevelDeflateTiff, MetodeTiff, ModeKompresi, NasibAsli, Opsi,
+    ChromaJpeg, FormatKeluaran, LevelDeflateTiff, MetodeTiff, NasibAsli, Opsi,
 };
+use crate::mesin;
 use crate::resize::{self, UkuranAsli};
+use crate::visual::InfoVisual;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Status {
@@ -42,6 +45,8 @@ pub struct Hasil {
     /// Lebar x tinggi seperti tampak (rotasi EXIF diterapkan); None bila tak terbaca.
     pub dimensi_asli: Option<(u32, u32)>,
     pub dimensi_hasil: Option<(u32, u32)>,
+    /// Mode visually lossless: kualitas terpilih dan skornya.
+    pub visual: Option<InfoVisual>,
 }
 
 impl Hasil {
@@ -81,6 +86,12 @@ struct TanggalAsli {
 }
 
 pub fn kompres_satu(masukan: &Path, opsi: &Opsi) -> Result<Hasil, Galat> {
+    kompres_satu_batal(masukan, opsi, &AtomicBool::new(false))
+}
+
+/// Seperti `kompres_satu`, tetapi berhenti dengan galat begitu `batal` menyala.
+/// Pembatalan hanya terjadi sebelum hasil dipasang, jadi tujuan tetap utuh.
+pub fn kompres_satu_batal(masukan: &Path, opsi: &Opsi, batal: &AtomicBool) -> Result<Hasil, Galat> {
     let meta = fs::metadata(masukan).map_err(|_| galat(format!("Input file does not exist: {}", masukan.display())))?;
     if !meta.is_file() {
         return Err(galat(format!("Not a file: {}", masukan.display())));
@@ -117,27 +128,11 @@ pub fn kompres_satu(masukan: &Path, opsi: &Opsi) -> Result<Hasil, Galat> {
         .map_err(|e| galat_io("Cannot create temporary file", &folder, e))?
         .into_temp_path();
 
-    let params = parameter_libcaesium(masukan, opsi)?;
-    let mut peringatan = Vec::new();
-    if let Err(g) = jalankan_libcaesium(masukan, &temp, opsi, params, konversi, ukuran_asli) {
-        // mozjpeg (progresif + optimize_coding) menolak sebagian JPEG nyata dengan
-        // "Huffman code size table overflow" (kode 40); terukur 3 dari 40 JPEG
-        // bawaan Windows, dan ketiganya lolos dalam mode non-progresif.
-        if params.jpeg.progressive && g.0.starts_with("Internal JPEG error") {
-            let mut p = params;
-            p.jpeg.progressive = false;
-            jalankan_libcaesium(masukan, &temp, opsi, p, konversi, ukuran_asli)?;
-            peringatan.push(crate::pesan::non_progresif());
-        } else {
-            return Err(g);
-        }
-    }
-
-    if opsi.pertahankan_metadata && opsi.hapus_gps {
-        if let Err(e) = crate::gps::hapus_gps_berkas(&temp) {
-            return Err(galat_io("Cannot remove GPS location", &temp, e));
-        }
-    }
+    let isi = fs::read(masukan).map_err(|e| galat_io("Cannot read file", masukan, e))?;
+    let hasil = mesin::proses(isi, opsi, parameter_libcaesium(masukan, opsi)?, format_masukan, batal)?;
+    fs::write(&temp, &hasil.byte).map_err(|e| galat_io("Cannot write output file", &temp, e))?;
+    let (info_visual, mut peringatan) = (hasil.visual, hasil.peringatan);
+    drop(hasil.byte);
 
     let ukuran_temp = fs::metadata(&temp).map_err(|e| galat_io("Cannot read compressed result", &temp, e))?.len();
     let lebih_besar = opsi.lewati_jika_lebih_besar && ukuran_temp >= ukuran_asli;
@@ -161,6 +156,7 @@ pub fn kompres_satu(masukan: &Path, opsi: &Opsi) -> Result<Hasil, Galat> {
                 peringatan,
                 dimensi_asli,
                 dimensi_hasil,
+                visual: None,
             });
         }
         fs::copy(masukan, &jalur_keluaran)
@@ -228,6 +224,7 @@ pub fn kompres_satu(masukan: &Path, opsi: &Opsi) -> Result<Hasil, Galat> {
         peringatan,
         dimensi_asli,
         dimensi_hasil,
+        visual: info_visual.filter(|_| !lebih_besar),
     })
 }
 
@@ -279,13 +276,16 @@ pub fn deteksi_format(jalur: &Path) -> Result<FormatKeluaran, Galat> {
 
 /// Ukuran piksel + apakah EXIF memutar gambar 90 derajat.
 pub fn baca_ukuran(jalur: &Path) -> Result<UkuranAsli, Galat> {
-    let mut decoder = ImageReader::open(jalur)
+    let reader = ImageReader::open(jalur)
         .and_then(|r| r.with_guessed_format())
-        .map_err(|e| galat_io("Cannot read file", jalur, e))?
+        .map_err(|e| galat_io("Cannot read file", jalur, e))?;
+    // Hanya JPEG yang lazim ditampilkan terputar menurut EXIF.
+    let jpeg = reader.format() == Some(ImageFormat::Jpeg);
+    let mut decoder = reader
         .into_decoder()
         .map_err(|e| galat(format!("Corrupt or unsupported image ({}): {e}", jalur.display())))?;
     let (lebar, tinggi) = decoder.dimensions();
-    let terputar_metadata = matches!(
+    let terputar_metadata = jpeg && matches!(
         decoder.orientation(),
         Ok(Orientation::Rotate90 | Orientation::Rotate270 | Orientation::Rotate90FlipH | Orientation::Rotate270FlipH)
     );
@@ -296,6 +296,8 @@ pub fn baca_ukuran(jalur: &Path) -> Result<UkuranAsli, Galat> {
 pub(crate) fn parameter_libcaesium(masukan: &Path, opsi: &Opsi) -> Result<CSParameters, Galat> {
     let mut p = CSParameters::new();
     p.keep_metadata = opsi.pertahankan_metadata;
+    // Tanpa ini membuang metadata membuat foto HP tampil miring.
+    p.keep_rotation = true;
     p.jpeg.quality = opsi.jpeg_kualitas;
     p.jpeg.progressive = opsi.jpeg_progresif;
     p.jpeg.optimize = opsi.lossless;
@@ -326,7 +328,7 @@ pub(crate) fn parameter_libcaesium(masukan: &Path, opsi: &Opsi) -> Result<CSPara
     };
     if let Some(r) = opsi.resize {
         let ukuran = baca_ukuran(masukan)?;
-        let (w, h) = resize::untuk_libcaesium(ukuran, r, opsi.pertahankan_metadata);
+        let (w, h) = resize::untuk_libcaesium(ukuran, r);
         p.width = w;
         p.height = h;
     }
@@ -340,46 +342,6 @@ pub(crate) fn tipe_libcaesium(f: FormatKeluaran) -> SupportedFileTypes {
         FormatKeluaran::WebP => SupportedFileTypes::WebP,
         FormatKeluaran::Tiff => SupportedFileTypes::Tiff,
         FormatKeluaran::SamaDenganMasukan => SupportedFileTypes::Unkn,
-    }
-}
-
-fn jalankan_libcaesium(
-    masukan: &Path,
-    temp: &Path,
-    opsi: &Opsi,
-    mut params: CSParameters,
-    konversi: bool,
-    ukuran_asli: u64,
-) -> Result<(), Galat> {
-    let params = &mut params;
-    let s = |p: &Path| p.to_string_lossy().into_owned();
-    let gagal = |e: caesium::error::CaesiumError| galat(e.message);
-
-    match (opsi.mode, konversi) {
-        (ModeKompresi::Kualitas, false) => caesium::compress(s(masukan), s(temp), params).map_err(gagal),
-        // BEDA: C++ mengonversi lewat QImage (kualitas 100) lalu mengompres lagi.
-        // caesium::convert sudah mengompres dengan parameter yang sama: satu langkah.
-        (ModeKompresi::Kualitas, true) => {
-            caesium::convert(s(masukan), s(temp), params, tipe_libcaesium(opsi.format)).map_err(gagal)
-        }
-        (ModeKompresi::UkuranMaks { nilai, satuan }, _) => {
-            let maks = ukuran_maks_byte(nilai, satuan, ukuran_asli) as usize;
-            let sumber = if konversi {
-                // Konversi hampir tanpa kehilangan dulu, baru cari ukuran target.
-                let mut p100 = *params;
-                p100.jpeg.quality = 100;
-                p100.png.quality = 100;
-                p100.webp.quality = 100;
-                caesium::convert(s(masukan), s(temp), &p100, tipe_libcaesium(opsi.format)).map_err(gagal)?;
-                // Resize sudah diterapkan saat konversi.
-                params.width = 0;
-                params.height = 0;
-                temp
-            } else {
-                masukan
-            };
-            caesium::compress_to_size(s(sumber), s(temp), params, maks, true).map_err(gagal)
-        }
     }
 }
 

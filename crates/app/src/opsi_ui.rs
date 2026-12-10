@@ -6,7 +6,7 @@
 use std::path::PathBuf;
 
 use imagres_inti::{
-    ChromaJpeg, FormatKeluaran, LevelDeflateTiff, MetodeTiff, ModeKompresi, NasibAsli, Opsi, OpsiResize,
+    ChromaJpeg, EncoderJpeg, FormatKeluaran, LevelDeflateTiff, MetodeTiff, ModeKompresi, NasibAsli, Opsi, OpsiResize,
     PertahankanTanggal, Resize, SatuanUkuranMaks,
 };
 use serde::{Deserialize, Serialize};
@@ -186,7 +186,11 @@ pub fn ke_ui(opsi: &Opsi, ingat: &Ingatan) -> OpsiUi {
     }
 
     OpsiUi {
-        mode_kompresi: i32::from(matches!(opsi.mode, ModeKompresi::UkuranMaks { .. })),
+        mode_kompresi: match opsi.mode {
+            ModeKompresi::Kualitas => 0,
+            ModeKompresi::UkuranMaks { .. } => 1,
+            ModeKompresi::Visual => 2,
+        },
         ukuran_maks_nilai: ke_i32(ing.ukuran_maks_nilai),
         ukuran_maks_satuan: satuan_ke_indeks(ing.ukuran_maks_satuan),
         lossless: opsi.lossless,
@@ -195,8 +199,10 @@ pub fn ke_ui(opsi: &Opsi, ingat: &Ingatan) -> OpsiUi {
         jpeg_kualitas: opsi.jpeg_kualitas as i32,
         jpeg_chroma: chroma_ke_indeks(opsi.jpeg_chroma),
         jpeg_progresif: opsi.jpeg_progresif,
+        jpeg_encoder: i32::from(opsi.jpeg_encoder == EncoderJpeg::Jpegli),
         png_kualitas: opsi.png_kualitas as i32,
         png_level: opsi.png_level_optimasi as i32,
+        png_zopfli: opsi.png_zopfli,
         webp_kualitas: opsi.webp_kualitas as i32,
         tiff_metode: tiff_ke_indeks(opsi.tiff_metode),
         tiff_deflate: deflate_ke_indeks(opsi.tiff_level_deflate),
@@ -259,10 +265,10 @@ pub fn dari_ui(ui: &OpsiUi) -> (Opsi, Ingatan) {
             diubah: ui.tanggal_diubah,
             diakses: ui.tanggal_diakses,
         },
-        mode: if ui.mode_kompresi == 1 {
-            ModeKompresi::UkuranMaks { nilai: ing.ukuran_maks_nilai, satuan: ing.ukuran_maks_satuan }
-        } else {
-            ModeKompresi::Kualitas
+        mode: match ui.mode_kompresi {
+            1 => ModeKompresi::UkuranMaks { nilai: ing.ukuran_maks_nilai, satuan: ing.ukuran_maks_satuan },
+            2 => ModeKompresi::Visual,
+            _ => ModeKompresi::Kualitas,
         },
         lossless: ui.lossless,
         pertahankan_metadata: ui.metadata,
@@ -270,8 +276,10 @@ pub fn dari_ui(ui: &OpsiUi) -> (Opsi, Ingatan) {
         jpeg_kualitas: kuat(ui.jpeg_kualitas, 0, 100),
         jpeg_chroma: indeks_ke_chroma(ui.jpeg_chroma),
         jpeg_progresif: ui.jpeg_progresif,
+        jpeg_encoder: if ui.jpeg_encoder == 1 { EncoderJpeg::Jpegli } else { EncoderJpeg::Mozjpeg },
         png_kualitas: kuat(ui.png_kualitas, 0, 100),
         png_level_optimasi: kuat(ui.png_level, 0, 6) as u8,
+        png_zopfli: ui.png_zopfli,
         webp_kualitas: kuat(ui.webp_kualitas, 0, 100),
         tiff_metode: indeks_ke_tiff(ui.tiff_metode),
         tiff_level_deflate: indeks_ke_deflate(ui.tiff_deflate),
@@ -336,8 +344,10 @@ mod uji {
             jpeg_kualitas: 33,
             jpeg_chroma: ChromaJpeg::Cs420,
             jpeg_progresif: false,
+            jpeg_encoder: EncoderJpeg::Jpegli,
             png_kualitas: 44,
             png_level_optimasi: 6,
+            png_zopfli: true,
             webp_kualitas: 55,
             tiff_metode: MetodeTiff::Packbits,
             tiff_level_deflate: LevelDeflateTiff::Terbaik,
@@ -373,6 +383,8 @@ mod uji {
         let (opsi, ing) = dari_ui(&ui);
         assert!(opsi.resize.is_none());
         assert_eq!(opsi.mode, ModeKompresi::Kualitas);
+        let visual = Opsi { mode: ModeKompresi::Visual, ..Opsi::default() };
+        assert_eq!(dari_ui(&ke_ui(&visual, &Ingatan::default())).0.mode, ModeKompresi::Visual);
         assert_eq!(opsi.nasib_asli, None);
         let ui2 = ke_ui(&opsi, &ing);
         assert_eq!(ui2.resize_sisi, 1234);

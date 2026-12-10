@@ -24,6 +24,11 @@ Requires Windows 10 (1809) or later, 64-bit. Other platforms are not planned.
 
 - Lossy and lossless compression for JPEG, PNG, WebP and TIFF (via libcaesium: mozjpeg, oxipng,
   libimagequant, libwebp)
+- **Visually lossless** mode: for each image, finds the smallest file that still looks identical.
+  Candidates from mozjpeg, jpegli and lossless compression compete, and the winner is checked on
+  the full image with the [SSIMULACRA2](https://github.com/cloudinary/ssimulacra2) metric (score
+  of at least 90 in every part of the image)
+- Choice of JPEG encoder (mozjpeg or Google's jpegli) and optional Zopfli compression for PNG
 - **Max output size** mode: the best quality under a size limit (bytes, KB, MB or % of the original)
 - Convert between formats; resize by dimensions, percentage, long/short edge or fixed width/height
 - **Preview** with zoom, side by side or with a draggable compare slider, computed in memory with
@@ -47,7 +52,9 @@ Requires Windows 10 (1809) or later, 64-bit. Other platforms are not planned.
 imagres-cli -o out photos\ -r --long-edge 1920 --max-size 500KB
 imagres-cli --same-folder --suffix _small -q 75 photos\ --include-regex "\.jpe?g$"
 imagres-cli -o out --format webp --dry-run --json image.png
-imagres-cli -o out --strip-gps photos\n```
+imagres-cli -o out --strip-gps photos\
+imagres-cli -o out --visually-lossless --zopfli photos\
+```
 
 Run `imagres-cli --help` for all options. Exit codes: `0` everything compressed or skipped,
 `1` a file failed or the run was cancelled, `2` usage error. Writing over the originals
@@ -58,7 +65,8 @@ Run `imagres-cli --help` for all options. Exit codes: `0` everything compressed 
 Imagres is a fork of [Caesium Image Compressor](https://github.com/Lymphatus/caesium-image-compressor)
 v2.8.5, Copyright © Matteo Paonessa, released under the GNU General Public License v3.0, rewritten
 from C++/Qt to Rust. Compression itself is done by [libcaesium](https://github.com/Lymphatus/libcaesium)
-(Apache-2.0), by the same author.
+(Apache-2.0), by the same author, and [jpegli](https://github.com/google/jpegli) (BSD-3-Clause), by
+Google.
 
 Imagres is distributed under the same license: **GPL-3.0**, see [LICENSE](LICENSE). Imagres is not
 affiliated with or endorsed by the Caesium project. Please report Imagres issues here, not upstream.
@@ -73,8 +81,12 @@ Imagres follows Caesium 2.8.5 closely. Intentional differences:
   copied, which could lose the file if the copy failed.
 - **Moving the original.** "Move original to Recycle Bin / delete" now also applies when an older
   output file already exists next to the input. Caesium skipped it in that case.
-- **One-step format conversion.** Conversion is done by libcaesium directly instead of saving an
-  intermediate copy at quality 100 first.
+- **No hidden quality loss when converting or resizing to JPEG.** libcaesium stores its
+  intermediate image as a quality 75 JPEG in these cases, which caps the result at any quality
+  setting. Imagres prepares the pixels itself and compresses them once.
+- **Resizing portrait photos.** All sizes refer to the image as you see it, after the EXIF
+  rotation. Removing metadata keeps the orientation, so photos do not end up sideways.
+- **Transparency** becomes white when converting to JPEG.
 - **Progressive JPEG fallback.** When mozjpeg is compiled with GCC (the `windows-gnu` toolchain),
   it rejects some real-world JPEGs in progressive mode (`Internal JPEG error: 40`, 3 of 40 stock
   Windows JPEGs in our tests). Imagres then retries the file as baseline JPEG and reports a
@@ -89,6 +101,9 @@ Known gap compared to Caesium: there is no system tray icon.
 ```
 Cargo.toml             Rust workspace (version in [workspace.package])
 crates/inti/           imagres_inti: compression engine, no UI
+  src/mesin.rs         in-memory pipeline shared by compression and preview
+  src/visual.rs        visually lossless mode: search, scoring, verification
+  src/jpegli_enc.rs    jpegli encoder with metadata handling
   src/kompres.rs       compress one file (temp file, overwrite, trash, file dates)
   src/pratinjau.rs     in-memory preview with the same parameters
   src/impor.rs         collect files from folders, with filters
@@ -119,6 +134,7 @@ Indonesian translation.
   $env:PATH = "C:\path\to\winlibs\mingw64\bin;$env:PATH"
   ```
 - For MSVC: C code must be compiled as C11, as CI does: `$env:CFLAGS_x86_64_pc_windows_msvc = "/std:c11"`.
+- CMake, plus Ninja on MSVC (`$env:CMAKE_GENERATOR = "Ninja"`): jpegli is built from its C++ source.
 - Optional: `nasm` on `PATH` enables mozjpeg's SIMD code.
 
 ### Build and test

@@ -638,3 +638,33 @@ msgstr "Hapus lokasi (GPS) dari metadata"
 
 msgid "Compare slider"
 msgstr "Slider pembanding"
+
+msgid "Visually lossless (automatic)"
+msgstr "Tampak sama (otomatis)"
+
+msgid "Finds the smallest file that still looks identical, for each image. Slower."
+msgstr "Mencari berkas terkecil yang masih tampak sama, per gambar. Lebih lambat."
+
+msgid "Encoder"
+msgstr "Encoder"
+
+msgid "Zopfli: smaller files, much slower"
+msgstr "Zopfli: lebih kecil, jauh lebih lambat"
+
+msgid "Lossless: identical pixels"
+msgstr "Lossless: piksel identik"
+
+msgid "lossless"
+msgstr "lossless"
+
+msgid "Visually lossless: {0}q{1}, score {2}/100"
+msgstr "Tampak sama: {0}q{1}, skor {2}/100"
+
+msgid "Highest quality used, small differences may be visible: {0}q{1}, score {2}/100"
+msgstr "Kualitas tertinggi dipakai, perbedaan kecil mungkin terlihat: {0}q{1}, skor {2}/100"
+
+msgid "before Zopfli"
+msgstr "sebelum Zopfli"
+
+msgid "Only the first frame was kept (animation lost)"
+msgstr "Hanya bingkai pertama yang disimpan (animasi hilang)"

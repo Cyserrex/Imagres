@@ -7,15 +7,23 @@ license.workspace = true
 rust-version.workspace = true
 
 [dependencies]
-libcaesium = "0.21.2"
+# Tanpa fitur "gif": GIF tidak didukung Imagres, dan fitur itu membawa gifski (AGPL).
+libcaesium = { version = "0.21.2", default-features = false, features = ["jpg", "png", "webp", "tiff", "parallel"] }
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "tiff"] }
 tempfile = "3"
 trash = "5"
 rayon = "1"
 regex = "1"
+# SSIMULACRA2 untuk mode visually lossless. Tanpa fitur rayon: lihat visual.rs.
+fast-ssim2 = "0.10"
+img-parts = "0.4"
+# Encoder JPEG dari Google (C++, BSD; dibangun dengan CMake).
+jpegli = "0.1"
 serde = { version = "1", features = ["derive"] }
 
 [dev-dependencies]
+png = "0.18"
+webp = "0.3"
 kamadak-exif = "0.6"
 serde_json = "1"
 tempfile = "3"

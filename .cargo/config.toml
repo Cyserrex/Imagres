@@ -1,0 +1,7 @@
+# Exe harus berdiri sendiri: jpegli ditulis dalam C++, dan tanpa ini hasilnya
+# butuh msvcp140.dll yang belum tentu ada. Toolchain GNU: crates/inti/build.rs.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
+
+[env]
+CMAKE_TOOLCHAIN_FILE_x86_64_pc_windows_msvc = { value = ".cargo/msvc-statis.cmake", relative = true }

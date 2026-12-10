@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use rayon::prelude::*;
 
-use crate::kompres::{kompres_satu, Galat, Hasil};
+use crate::kompres::{kompres_satu_batal, Galat, Hasil};
 use crate::opsi::Opsi;
 
 /// Hasil satu berkas dalam batch.
@@ -32,8 +32,9 @@ where
             let hasil = if batal.load(Ordering::Relaxed) {
                 HasilBatch::Dibatalkan
             } else {
-                match kompres_satu(jalur, opsi) {
+                match kompres_satu_batal(jalur, opsi, batal) {
                     Ok(h) => HasilBatch::Selesai(h),
+                    Err(_) if batal.load(Ordering::Relaxed) => HasilBatch::Dibatalkan,
                     Err(g) => HasilBatch::Gagal(g),
                 }
             };

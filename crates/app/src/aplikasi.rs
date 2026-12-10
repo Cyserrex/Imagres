@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use imagres_inti::{akar_bersama, baca_ukuran, cek_regex, deteksi_format, kompres_banyak, pindai, HasilBatch, Opsi, OpsiImpor, Status};
+use imagres_inti::{akar_bersama, baca_ukuran, cek_regex, deteksi_format, kompres_banyak, FormatKeluaran, InfoVisual, pindai, HasilBatch, Opsi, OpsiImpor, Status};
 use slint::winit_030::{winit, EventResult, WinitWindowAccessor};
 use slint::{
     CloseRequestResponse, ComponentHandle, Image, Model, ModelRc, SharedPixelBuffer, SharedString,
@@ -1251,6 +1251,8 @@ impl Aplikasi {
                             dimensi: (g.lebar_asli, g.tinggi_asli),
                             dilewati: p.akan_dilewati,
                             peringatan: p.peringatan,
+                            visual: p.visual,
+                            sebelum_zopfli: p.format == FormatKeluaran::Png && self.pengaturan.borrow().opsi.png_zopfli,
                             galat: None,
                         });
                     }
@@ -1294,6 +1296,12 @@ impl Aplikasi {
                 if i.dilewati {
                     t.push_str(" \u{b7} ");
                     t.push_str(&tr("will be skipped: not smaller than the original"));
+                }
+                let visual = i.visual.as_ref().map(crate::daftar::teks_visual);
+                let zopfli = i.sebelum_zopfli.then(|| tr("before Zopfli"));
+                for x in visual.iter().chain(&zopfli) {
+                    t.push_str(" \u{b7} ");
+                    t.push_str(x);
                 }
                 for p in &i.peringatan {
                     t.push_str(" \u{b7} ");
@@ -1398,6 +1406,8 @@ struct InfoHasil {
     dimensi: (u32, u32),
     dilewati: bool,
     peringatan: Vec<String>,
+    visual: Option<InfoVisual>,
+    sebelum_zopfli: bool,
     galat: Option<String>,
 }
 
@@ -1409,6 +1419,7 @@ fn status_dari(h: &HasilBatch) -> StatusButir {
                 ukuran_hasil: h.ukuran_hasil,
                 dimensi_hasil: h.dimensi_hasil,
                 peringatan: h.peringatan.clone(),
+                visual: h.visual,
             };
             match h.status {
                 Status::Terkompres => StatusButir::Terkompres(hb),

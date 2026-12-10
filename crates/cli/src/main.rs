@@ -52,15 +52,21 @@ fn bangun_opsi(cli: &Cli) -> Opsi {
         lewati_jika_lebih_besar: !cli.no_skip_bigger,
         nasib_asli: cli.move_original.map(Into::into),
         tanggal: cli.keep_dates.unwrap_or_default(),
-        mode: cli.max_size.unwrap_or(ModeKompresi::Kualitas),
+        mode: match cli.max_size {
+            _ if cli.visually_lossless => ModeKompresi::Visual,
+            Some(m) => m,
+            None => ModeKompresi::Kualitas,
+        },
         lossless: cli.lossless,
         pertahankan_metadata: !cli.strip_metadata,
         hapus_gps: cli.strip_gps,
         jpeg_kualitas: cli.jpeg_quality.or(q).unwrap_or(bawaan.jpeg_kualitas),
         jpeg_chroma: cli.chroma.into(),
         jpeg_progresif: !cli.no_progressive,
+        jpeg_encoder: cli.jpeg_encoder.into(),
         png_kualitas: cli.png_quality.or(q).unwrap_or(bawaan.png_kualitas),
         png_level_optimasi: cli.png_opt_level.unwrap_or(bawaan.png_level_optimasi),
+        png_zopfli: cli.zopfli,
         webp_kualitas: cli.webp_quality.or(q).unwrap_or(bawaan.webp_kualitas),
         tiff_metode: cli.tiff_method.into(),
         tiff_level_deflate: cli.tiff_deflate.into(),
@@ -98,6 +104,7 @@ fn laporan_dari_batch(masukan: &Path, h: &HasilBatch) -> LaporanBerkas {
             let mut l = LaporanBerkas::baru(masukan, status, false).dengan_ukuran(h.ukuran_asli, h.ukuran_hasil);
             l.output = Some(h.jalur_hasil.clone());
             l.warnings = h.peringatan.clone();
+            l.atur_visual(h.visual);
             l
         }
         HasilBatch::Gagal(g) => {
@@ -123,6 +130,7 @@ fn laporan_pratinjau(masukan: &Path, opsi: &Opsi) -> LaporanBerkas {
             let mut l = LaporanBerkas::baru(masukan, status, true).dengan_ukuran(p.ukuran_asli, hasil);
             l.output = Some(jalur_tujuan(masukan, opsi));
             l.warnings = p.peringatan;
+            l.atur_visual(p.visual);
             l
         }
         Err(g) => {

@@ -3,6 +3,7 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use imagres_inti::InfoVisual;
 use serde::Serialize;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -29,6 +30,11 @@ pub struct LaporanBerkas {
     pub output_size: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub saved_percent: Option<f64>,
+    /// Hanya --visually-lossless; tanpa `chosen_quality` = hasil lossless.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub chosen_quality: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub visual_score: Option<f64>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub warnings: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -46,10 +52,17 @@ impl LaporanBerkas {
             original_size: None,
             output_size: None,
             saved_percent: None,
+            chosen_quality: None,
+            visual_score: None,
             warnings: Vec::new(),
             error: None,
             dry_run,
         }
+    }
+
+    pub fn atur_visual(&mut self, v: Option<InfoVisual>) {
+        self.chosen_quality = v.and_then(|v| v.kualitas);
+        self.visual_score = v.map(|v| (v.skor * 100.0).floor() / 100.0);
     }
 
     pub fn dengan_ukuran(mut self, asli: u64, hasil: u64) -> Self {
@@ -151,6 +164,11 @@ pub fn baris_teks(l: &LaporanBerkas, nama: &str) -> String {
         StatusBerkas::Compressed => {
             if let (Some(a), Some(h)) = (l.original_size, l.output_size) {
                 s.push_str(&format!("  {}", perubahan(a, h)));
+            }
+            match (l.chosen_quality, l.visual_score) {
+                (Some(q), Some(v)) => s.push_str(&format!("  q{q}, score {v:.1}")),
+                (None, Some(_)) => s.push_str("  lossless"),
+                _ => {}
             }
         }
         StatusBerkas::Skipped => {

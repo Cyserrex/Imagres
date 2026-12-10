@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use clap::{ArgGroup, Parser, ValueEnum};
 use imagres_inti::{
-    ChromaJpeg, FilterImpor, FilterUkuran, FormatKeluaran, KondisiUkuran, LevelDeflateTiff, MetodeTiff,
+    ChromaJpeg, EncoderJpeg, FilterImpor, FilterUkuran, FormatKeluaran, KondisiUkuran, LevelDeflateTiff, MetodeTiff,
     ModeKompresi, NasibAsli, OpsiImpor, OpsiResize, PertahankanTanggal, Resize, SatuanUkuranMaks,
 };
 
@@ -82,6 +82,19 @@ pub struct Cli {
     /// Lossless compression
     #[arg(long, help_heading = "Quality")]
     pub lossless: bool,
+
+    /// For each image, find the smallest result that still looks identical to the original
+    /// (SSIMULACRA2 score of at least 90). Slower; ignores the quality options
+    #[arg(long, help_heading = "Quality", conflicts_with_all = ["lossless", "max_size", "quality", "jpeg_quality", "png_quality", "webp_quality"])]
+    pub visually_lossless: bool,
+
+    /// JPEG encoder (--visually-lossless tries both, --lossless always uses mozjpeg)
+    #[arg(long, value_enum, default_value = "mozjpeg", value_name = "ENCODER", help_heading = "Quality")]
+    pub jpeg_encoder: ArgEncoder,
+
+    /// Recompress PNG with Zopfli: a few percent smaller, same pixels, much slower
+    #[arg(long, help_heading = "Quality")]
+    pub zopfli: bool,
 
     /// Remove metadata (EXIF and others); kept by default
     #[arg(long, help_heading = "Quality")]
@@ -209,6 +222,21 @@ pub enum ArgFormat {
     Webp,
     #[value(alias = "tif")]
     Tiff,
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+pub enum ArgEncoder {
+    Mozjpeg,
+    Jpegli,
+}
+
+impl From<ArgEncoder> for EncoderJpeg {
+    fn from(a: ArgEncoder) -> Self {
+        match a {
+            ArgEncoder::Mozjpeg => EncoderJpeg::Mozjpeg,
+            ArgEncoder::Jpegli => EncoderJpeg::Jpegli,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]

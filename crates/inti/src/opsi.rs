@@ -39,6 +39,14 @@ pub enum ChromaJpeg {
     Cs411,
 }
 
+/// Encoder untuk JPEG lossy. Keduanya menghasilkan JPEG biasa.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum EncoderJpeg {
+    #[default]
+    Mozjpeg,
+    Jpegli,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum MetodeTiff {
     TanpaKompresi,
@@ -90,6 +98,8 @@ pub enum ModeKompresi {
     /// Kompres dengan kualitas tetap per format.
     #[default]
     Kualitas,
+    /// Cari hasil terkecil yang masih terlihat sama, per gambar (lihat visual.rs).
+    Visual,
     /// Cari kualitas terbaik di bawah batas ukuran.
     UkuranMaks { nilai: u64, satuan: SatuanUkuranMaks },
 }
@@ -149,9 +159,13 @@ pub struct Opsi {
     pub jpeg_kualitas: u32,
     pub jpeg_chroma: ChromaJpeg,
     pub jpeg_progresif: bool,
+    /// Diabaikan mode `Visual` (keduanya dicoba) dan `lossless` (selalu mozjpeg).
+    pub jpeg_encoder: EncoderJpeg,
     pub png_kualitas: u32,
     /// 0..=6 (oxipng).
     pub png_level_optimasi: u8,
+    /// Langkah akhir Zopfli: PNG sedikit lebih kecil tanpa mengubah piksel, jauh lebih lambat.
+    pub png_zopfli: bool,
     pub webp_kualitas: u32,
     pub tiff_metode: MetodeTiff,
     pub tiff_level_deflate: LevelDeflateTiff,
@@ -179,8 +193,10 @@ impl Default for Opsi {
             jpeg_kualitas: 80,
             jpeg_chroma: ChromaJpeg::Otomatis,
             jpeg_progresif: true,
+            jpeg_encoder: EncoderJpeg::Mozjpeg,
             png_kualitas: 80,
             png_level_optimasi: 3,
+            png_zopfli: false,
             webp_kualitas: 60,
             tiff_metode: MetodeTiff::Lzw,
             tiff_level_deflate: LevelDeflateTiff::Seimbang,

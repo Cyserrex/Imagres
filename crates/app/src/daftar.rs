@@ -6,7 +6,7 @@ use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-use imagres_inti::{pesan, FormatKeluaran};
+use imagres_inti::{pesan, EncoderJpeg, FormatKeluaran, InfoVisual};
 
 use crate::format::{self, sebelum_sesudah};
 use crate::terjemah::{tr, trf};
@@ -30,6 +30,8 @@ pub struct HasilButir {
     pub ukuran_hasil: u64,
     pub dimensi_hasil: Option<(u32, u32)>,
     pub peringatan: Vec<String>,
+    /// Mode visually lossless: kualitas terpilih.
+    pub visual: Option<InfoVisual>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -119,8 +121,26 @@ pub fn terjemahkan_peringatan(p: &str) -> String {
         tr("The original could not be deleted")
     } else if p.starts_with(pesan::GAGAL_TANGGAL) {
         tr("File dates could not be preserved")
+    } else if p == pesan::ANIMASI_HILANG {
+        tr("Only the first frame was kept (animation lost)")
     } else {
         p.to_owned()
+    }
+}
+
+/// Rincian mode visually lossless (tooltip dan keterangan pratinjau).
+pub fn teks_visual(v: &InfoVisual) -> String {
+    let Some(q) = v.kualitas else { return tr("Lossless: identical pixels") };
+    let encoder = match v.encoder {
+        Some(EncoderJpeg::Mozjpeg) => "mozjpeg ",
+        Some(EncoderJpeg::Jpegli) => "jpegli ",
+        None => "",
+    };
+    let skor = format!("{:.0}", v.skor.floor());
+    if v.skor >= imagres_inti::visual::SKOR_TARGET {
+        trf("Visually lossless: {0}q{1}, score {2}/100", &[&encoder, &q.to_string(), &skor])
+    } else {
+        trf("Highest quality used, small differences may be visible: {0}q{1}, score {2}/100", &[&encoder, &q.to_string(), &skor])
     }
 }
 
@@ -128,7 +148,7 @@ pub fn terjemahkan_peringatan(p: &str) -> String {
 pub fn teks_status_pendek(s: &StatusButir) -> String {
     let catatan = |h: &HasilButir| -> Option<String> {
         if h.peringatan.is_empty() {
-            None
+            h.visual.map(|v| v.kualitas.map_or_else(|| tr("lossless"), |q| format!("q{q}")))
         } else if h.peringatan.iter().all(|p| p.starts_with(pesan::NON_PROGRESIF)) {
             Some(tr("baseline"))
         } else {
@@ -151,6 +171,10 @@ pub fn teks_status_pendek(s: &StatusButir) -> String {
 
 pub fn teks_status(s: &StatusButir) -> String {
     let dengan_peringatan = |dasar: String, h: &HasilButir| {
+        let dasar = match &h.visual {
+            Some(v) => format!("{dasar} \u{2014} {}", teks_visual(v)),
+            None => dasar,
+        };
         if h.peringatan.is_empty() {
             dasar
         } else {
@@ -449,7 +473,7 @@ mod uji {
     }
 
     fn hasil(u: u64) -> HasilButir {
-        HasilButir { jalur_hasil: "x".into(), ukuran_hasil: u, dimensi_hasil: Some((5, 5)), peringatan: vec![] }
+        HasilButir { jalur_hasil: "x".into(), ukuran_hasil: u, dimensi_hasil: Some((5, 5)), peringatan: vec![], visual: None }
     }
 
     #[test]
@@ -523,6 +547,21 @@ mod uji {
         let t = teks_ringkasan(&r, "0:03");
         assert!(t.starts_with("2 of 4 files processed, saved 1.00 KB (33.6%) in 0:03."), "{t}");
         assert!(t.contains("1 failed."));
+    }
+
+    #[test]
+    fn status_menyebut_kualitas_visual() {
+        atur_bahasa(Bahasa::Inggris);
+        let s = |kualitas, skor| {
+            let visual = Some(InfoVisual { kualitas, encoder: kualitas.map(|_| EncoderJpeg::Jpegli), skor });
+            StatusButir::Terkompres(HasilButir { visual, ..hasil(1) })
+        };
+        assert_eq!(teks_status_pendek(&s(Some(92), 90.4)), "Compressed (q92)");
+        assert!(teks_status(&s(Some(92), 90.4)).ends_with("Visually lossless: jpegli q92, score 90/100"));
+        assert_eq!(teks_status_pendek(&s(None, 100.0)), "Compressed (lossless)");
+        // Tidak lolos ambang: jangan mengaku visually lossless (dan 89,9 bukan 90).
+        let t = teks_status(&s(Some(100), 89.9));
+        assert!(!t.contains("Visually lossless") && t.contains("89/100"), "{t}");
     }
 
     #[test]
