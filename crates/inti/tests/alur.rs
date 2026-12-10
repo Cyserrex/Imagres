@@ -266,9 +266,10 @@ fn bukan_gambar_ditolak() {
 
 #[test]
 fn jpeg_progresif_gagal_jatuh_ke_non_progresif() {
-    // Gambar ini (800x600 q95 dari `gambar`) ditolak mozjpeg 4 di mode progresif
-    // (Internal JPEG error 40). Kalau uji ini gagal karena peringatan kosong,
-    // kemungkinan mozjpeg sudah memperbaikinya: tinjau ulang fallback-nya.
+    // Gambar ini (800x600 q95 dari `gambar`) ditolak mozjpeg di mode progresif
+    // (Internal JPEG error 40) bila mozjpeg dikompilasi GCC (target *-windows-gnu).
+    // Build MSVC (CI dan rilis) mengompresnya progresif tanpa masalah: terukur di
+    // CI 10-12-2026. Di MSVC uji ini cukup memastikan hasilnya benar.
     let s = sandbox();
     let asli = s.masuk.join("progresif.jpg");
     tulis_jpeg(&asli, 800, 600, 95);
@@ -276,8 +277,12 @@ fn jpeg_progresif_gagal_jatuh_ke_non_progresif() {
     let h = kompres_satu(&asli, &opsi_ke(&s.keluar)).unwrap();
 
     assert_eq!(h.status, Status::Terkompres);
-    assert!(h.peringatan.iter().any(|p| p.contains("non-progresif")), "{:?}", h.peringatan);
     assert_eq!(isi_folder(&s.keluar), vec!["progresif.jpg"]);
+    assert!(h.peringatan.iter().all(|p| p.contains("non-progresif")), "{:?}", h.peringatan);
+    if cfg!(target_env = "gnu") {
+        // Kalau ini gagal di GNU, mozjpeg mungkin sudah membaik: tinjau fallback-nya.
+        assert!(h.peringatan.iter().any(|p| p.contains("non-progresif")), "{:?}", h.peringatan);
+    }
 }
 
 #[test]
