@@ -22,6 +22,7 @@ use crate::aksi::{self, folder_hasil, putuskan, AksiDaya, AksiSelesai, HitungMun
 use crate::bahaya::{self, Bahaya};
 use crate::daftar::{teks_ringkasan, BerkasBaru, Butir, Daftar, HasilButir, Kolom, StatusButir};
 use crate::format;
+use crate::instans::{self, Peran, Permintaan};
 use crate::opsi_ui::{dari_ui, ke_ui, opsi_sama};
 use crate::pembaruan::{self, Rilis};
 use crate::pengaturan::{self, Pengaturan, UkuranJendela};
@@ -84,6 +85,8 @@ pub struct Aplikasi {
     hitung: RefCell<Option<HitungMundur>>,
     rilis: RefCell<Option<Rilis>>,
     seret: RefCell<Vec<PathBuf>>,
+    /// Berkas dari menu "Compress now" yang menunggu dikompres.
+    kompres_antre: RefCell<Vec<PathBuf>>,
     // pratinjau
     generasi: Cell<u64>,
     pratinjau_jalan: Cell<bool>,
@@ -96,9 +99,18 @@ pub struct Aplikasi {
     timer_pratinjau: Timer,
     timer_seret: Timer,
     timer_hitung: Timer,
+    timer_kompres: Timer,
 }
 
 pub fn jalankan() -> Result<(), slint::PlatformError> {
+    // Paling awal, sebelum UI: proses kedua cukup mengirim berkasnya lalu keluar.
+    let permintaan = instans::urai_argumen(std::env::args_os().skip(1));
+    let saluran = match instans::ambil_peran(&instans::nama_bawaan(), &permintaan) {
+        Peran::Terkirim => return Ok(()),
+        Peran::Utama(rx) => Some(rx),
+        Peran::Mandiri => None,
+    };
+
     slint::BackendSelector::new().backend_name("winit".into()).select()?;
 
     let jalur_pengaturan = pengaturan::jalur_bawaan();
@@ -124,6 +136,7 @@ pub fn jalankan() -> Result<(), slint::PlatformError> {
         hitung: RefCell::new(None),
         rilis: RefCell::new(None),
         seret: RefCell::new(Vec::new()),
+        kompres_antre: RefCell::new(Vec::new()),
         generasi: Cell::new(0),
         pratinjau_jalan: Cell::new(false),
         pratinjau_tertunda: Cell::new(false),
@@ -134,6 +147,7 @@ pub fn jalankan() -> Result<(), slint::PlatformError> {
         timer_pratinjau: Timer::default(),
         timer_seret: Timer::default(),
         timer_hitung: Timer::default(),
+        timer_kompres: Timer::default(),
     });
     APP.with(|a| *a.borrow_mut() = Some(app.clone()));
 
@@ -146,14 +160,21 @@ pub fn jalankan() -> Result<(), slint::PlatformError> {
     }
 
     // Sesudah jendela tampil: tema sistem, argumen baris perintah, cek pembaruan.
-    let argumen: Vec<PathBuf> = std::env::args_os().skip(1).map(PathBuf::from).collect();
     Timer::single_shot(Duration::from_millis(50), move || {
         dengan_app(|a| {
             a.baca_tema_sistem();
             a.pas_ke_layar();
-            if !argumen.is_empty() {
-                let sub = a.pengaturan.borrow().pref.impor_subfolder;
-                a.impor(argumen, OpsiImpor { subfolder: sub, ..Default::default() });
+            a.terima_permintaan(permintaan);
+            // Permintaan dari proses lain (menu Explorer, ikon diklik lagi).
+            if let Some(rx) = saluran {
+                std::thread::spawn(move || {
+                    for p in rx {
+                        kirim(move |a| {
+                            a.ke_depan();
+                            a.terima_permintaan(p);
+                        });
+                    }
+                });
             }
             if a.pengaturan.borrow().pref.cek_pembaruan_saat_mulai {
                 a.cek_pembaruan(false);
@@ -545,7 +566,51 @@ impl Aplikasi {
     }
 
     /// Pindai berkas/folder di thread latar lalu gabungkan ke daftar.
+    fn ke_depan(&self) {
+        self.ui().window().with_winit_window(|w| {
+            w.set_minimized(false);
+            w.focus_window();
+        });
+    }
+
+    /// Berkas dari baris perintah atau dari proses Imagres lain.
+    fn terima_permintaan(self: &Rc<Self>, p: Permintaan) {
+        if p.jalur.is_empty() {
+            return;
+        }
+        let sub = self.pengaturan.borrow().pref.impor_subfolder;
+        let opsi = OpsiImpor { subfolder: sub, ..Default::default() };
+        if p.kompres {
+            self.impor_lalu(p.jalur, opsi, true);
+        } else {
+            self.impor(p.jalur, opsi);
+        }
+    }
+
+    /// Mulai kompres berkas antrean menu sesudah kiriman berhenti berdatangan
+    /// (Explorer mengirim satu proses per berkas).
+    fn jadwalkan_kompres_antre(&self) {
+        self.timer_kompres.start(TimerMode::SingleShot, Duration::from_millis(700), || {
+            dengan_app(|a| {
+                if a.kompres_antre.borrow().is_empty() {
+                    return;
+                }
+                if a.sibuk() {
+                    a.jadwalkan_kompres_antre();
+                    return;
+                }
+                let jalur = std::mem::take(&mut *a.kompres_antre.borrow_mut());
+                let id = a.daftar.borrow().id_jalur(&jalur);
+                a.kompres_id(id);
+            })
+        });
+    }
+
     fn impor(self: &Rc<Self>, masukan: Vec<PathBuf>, opsi: OpsiImpor) {
+        self.impor_lalu(masukan, opsi, false);
+    }
+
+    fn impor_lalu(self: &Rc<Self>, masukan: Vec<PathBuf>, opsi: OpsiImpor, kompres: bool) {
         if masukan.is_empty() {
             return;
         }
@@ -570,7 +635,15 @@ impl Aplikasi {
                     Err(e) => galat.push(e.0),
                 }
             }
-            kirim(move |a| a.selesai_impor(baru, galat));
+            kirim(move |a| {
+                if kompres {
+                    a.kompres_antre.borrow_mut().extend(baru.iter().map(|b| b.jalur.clone()));
+                }
+                a.selesai_impor(baru, galat);
+                if kompres {
+                    a.jadwalkan_kompres_antre();
+                }
+            });
         });
     }
 
@@ -831,15 +904,19 @@ impl Aplikasi {
         if self.sibuk() {
             return;
         }
-        // Ambil nilai terbaru langsung dari UI (changed-callback bisa tertunda).
-        self.opsi_berubah();
         let id = {
             let d = self.daftar.borrow();
             if hanya_gagal { d.id_gagal() } else { d.semua_id() }
         };
-        if id.is_empty() {
+        self.kompres_id(id);
+    }
+
+    fn kompres_id(self: &Rc<Self>, id: Vec<u64>) {
+        if id.is_empty() || self.sibuk() {
             return;
         }
+        // Ambil nilai terbaru langsung dari UI (changed-callback bisa tertunda).
+        self.opsi_berubah();
         let mut opsi = self.pengaturan.borrow().opsi.clone();
         if !opsi.folder_sama_dengan_masukan
             && (opsi.folder_keluaran.as_os_str().is_empty() || !opsi.folder_keluaran.is_absolute())

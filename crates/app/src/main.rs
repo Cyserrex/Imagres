@@ -10,6 +10,7 @@ mod aplikasi;
 mod bahaya;
 mod daftar;
 mod format;
+mod instans;
 mod opsi_ui;
 mod pembaruan;
 mod pengaturan;

@@ -1,3 +1,5 @@
+<img src="assets/imagres.png" width="96" alt="Imagres logo">
+
 # Imagres
 
 Imagres is a Windows image compressor for JPEG, PNG, WebP and TIFF. It reduces file size (and,
@@ -24,9 +26,15 @@ Requires Windows 10 (1809) or later, 64-bit. Other platforms are not planned.
   libimagequant, libwebp)
 - **Max output size** mode: the best quality under a size limit (bytes, KB, MB or % of the original)
 - Convert between formats; resize by dimensions, percentage, long/short edge or fixed width/height
-- Side-by-side **preview** with zoom, computed in memory with exactly the same settings as the real run
+- **Preview** with zoom, side by side or with a draggable compare slider, computed in memory with
+  exactly the same settings as the real run
+- **Explorer right-click menu**: *Imagres > Compress now* or *Open in Imagres* on images and folders
+  (optional in the installer; on Windows 11 it is under *Show more options*)
+- Quality presets, from *Best quality* to *Smallest size*
 - Output to another folder (optionally keeping the folder structure), a filename suffix, or in place
-- Keep metadata and original file dates; move originals to the Recycle Bin or delete them afterwards
+- Keep metadata but **remove the GPS location** (EXIF and XMP), in place, without rewriting the
+  other metadata
+- Keep original file dates; move originals to the Recycle Bin or delete them afterwards
 - Import whole folders with filters (subfolders, file size, filename regex); drag and drop from Explorer
 - Parallel compression with cancellation; actions when finished (open folder, close, sleep, shut down)
 - English and Indonesian user interface, light and dark theme
@@ -39,7 +47,7 @@ Requires Windows 10 (1809) or later, 64-bit. Other platforms are not planned.
 imagres-cli -o out photos\ -r --long-edge 1920 --max-size 500KB
 imagres-cli --same-folder --suffix _small -q 75 photos\ --include-regex "\.jpe?g$"
 imagres-cli -o out --format webp --dry-run --json image.png
-```
+imagres-cli -o out --strip-gps photos\n```
 
 Run `imagres-cli --help` for all options. Exit codes: `0` everything compressed or skipped,
 `1` a file failed or the run was cancelled, `2` usage error. Writing over the originals
@@ -74,8 +82,7 @@ Imagres follows Caesium 2.8.5 closely. Intentional differences:
 - **Updates** come from this repository's GitHub Releases and use the Windows certificate store
   and proxy settings, so they also work behind corporate proxies.
 
-Known gaps compared to Caesium: the file list supports single selection only, and there is no
-system tray icon.
+Known gap compared to Caesium: there is no system tray icon.
 
 ## Repository layout
 
@@ -85,6 +92,7 @@ crates/inti/           imagres_inti: compression engine, no UI
   src/kompres.rs       compress one file (temp file, overwrite, trash, file dates)
   src/pratinjau.rs     in-memory preview with the same parameters
   src/impor.rs         collect files from folders, with filters
+  src/gps.rs           remove the GPS location from EXIF/XMP in place
   src/resize.rs        target size calculation (port of Caesium's cResize)
   src/batch.rs         parallel batch compression with cancellation
 crates/cli/            imagres-cli.exe

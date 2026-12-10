@@ -322,6 +322,12 @@ impl Daftar {
         self.bangun_indeks();
     }
 
+    /// ID butir untuk sekumpulan jalur (yang sudah ada di daftar), urut daftar.
+    pub fn id_jalur(&self, jalur: &[PathBuf]) -> Vec<u64> {
+        let kunci: HashSet<String> = jalur.iter().map(|j| kunci_jalur(j)).collect();
+        self.butir.iter().filter(|b| kunci.contains(&kunci_jalur(&b.jalur))).map(|b| b.id).collect()
+    }
+
     /// Grup opsi format mana yang relevan, urutan [JPEG, PNG, WebP, TIFF]:
     /// format keluaran bila dikonversi, selain itu format yang ada di daftar.
     /// Daftar kosong (atau tak satu pun formatnya terbaca) = semua relevan.

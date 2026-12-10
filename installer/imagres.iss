@@ -89,8 +89,19 @@ SolidCompression=yes
 Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "indonesian"; MessagesFile: "compiler:Default.isl,Indonesian.isl"
 
+[CustomMessages]
+english.GrupMenu=Explorer integration:
+english.TugasMenu=Add Imagres to the right-click menu of images and folders
+english.MenuKompres=Compress now
+english.MenuBuka=Open in Imagres
+indonesian.GrupMenu=Integrasi Explorer:
+indonesian.TugasMenu=Tambahkan Imagres ke menu klik kanan gambar dan folder
+indonesian.MenuKompres=Kompres sekarang
+indonesian.MenuBuka=Buka di Imagres
+
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+Name: "menuexplorer"; Description: "{cm:TugasMenu}"; GroupDescription: "{cm:GrupMenu}"
 
 [Files]
 Source: "{#Sumber}\{#ExeApl}"; DestDir: "{app}"; Flags: ignoreversion
@@ -101,6 +112,61 @@ Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
 [Icons]
 Name: "{autoprograms}\{#NamaApl}"; Filename: "{app}\{#ExeApl}"
 Name: "{autodesktop}\{#NamaApl}"; Filename: "{app}\{#ExeApl}"; Tasks: desktopicon
+
+; Menu klik kanan Explorer: "Imagres" dengan sub-menu "Compress now" dan "Open in
+; Imagres". HKA = HKCU (per pengguna) atau HKLM (semua pengguna). Explorer menjalankan
+; satu proses per berkas; Imagres menggabungkannya ke satu jendela (instans.rs).
+; MultiSelectModel=Player: tanpa itu menu hilang bila lebih dari 15 berkas dipilih.
+#define KunciMenu "Software\Classes\Imagres.MenuKonteks"
+
+[Registry]
+; Sub-menu bersama.
+Root: HKA; Subkey: "{#KunciMenu}"; Flags: uninsdeletekey; Tasks: menuexplorer
+Root: HKA; Subkey: "{#KunciMenu}\shell\1kompres"; ValueType: string; ValueName: "MUIVerb"; ValueData: "{cm:MenuKompres}"; Tasks: menuexplorer
+Root: HKA; Subkey: "{#KunciMenu}\shell\1kompres"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\{#ExeApl}"",0"; Tasks: menuexplorer
+Root: HKA; Subkey: "{#KunciMenu}\shell\1kompres"; ValueType: string; ValueName: "MultiSelectModel"; ValueData: "Player"; Tasks: menuexplorer
+Root: HKA; Subkey: "{#KunciMenu}\shell\1kompres\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#ExeApl}"" --compress ""%1"""; Tasks: menuexplorer
+Root: HKA; Subkey: "{#KunciMenu}\shell\2buka"; ValueType: string; ValueName: "MUIVerb"; ValueData: "{cm:MenuBuka}"; Tasks: menuexplorer
+Root: HKA; Subkey: "{#KunciMenu}\shell\2buka"; ValueType: string; ValueName: "MultiSelectModel"; ValueData: "Player"; Tasks: menuexplorer
+Root: HKA; Subkey: "{#KunciMenu}\shell\2buka\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#ExeApl}"" ""%1"""; Tasks: menuexplorer
+; Entri per jenis (ditulis eksplisit; #sub/#for preprosesor Inno tidak andal di sini).
+Root: HKA; Subkey: "Software\Classes\Directory\shell\Imagres"; ValueType: string; ValueName: "MUIVerb"; ValueData: "{#NamaApl}"; Flags: uninsdeletekey; Tasks: menuexplorer
+Root: HKA; Subkey: "Software\Classes\Directory\shell\Imagres"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\{#ExeApl}"",0"; Tasks: menuexplorer
+Root: HKA; Subkey: "Software\Classes\Directory\shell\Imagres"; ValueType: string; ValueName: "MultiSelectModel"; ValueData: "Player"; Tasks: menuexplorer
+Root: HKA; Subkey: "Software\Classes\Directory\shell\Imagres"; ValueType: string; ValueName: "ExtendedSubCommandsKey"; ValueData: "Imagres.MenuKonteks"; Tasks: menuexplorer
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.jpg\shell\Imagres"; ValueType: string; ValueName: "MUIVerb"; ValueData: "{#NamaApl}"; Flags: uninsdeletekey; Tasks: menuexplorer
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.jpg\shell\Imagres"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\{#ExeApl}"",0"; Tasks: menuexplorer
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.jpg\shell\Imagres"; ValueType: string; ValueName: "MultiSelectModel"; ValueData: "Player"; Tasks: menuexplorer
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.jpg\shell\Imagres"; ValueType: string; ValueName: "ExtendedSubCommandsKey"; ValueData: "Imagres.MenuKonteks"; Tasks: menuexplorer
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.jpeg\shell\Imagres"; ValueType: string; ValueName: "MUIVerb"; ValueData: "{#NamaApl}"; Flags: uninsdeletekey; Tasks: menuexplorer
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.jpeg\shell\Imagres"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\{#ExeApl}"",0"; Tasks: menuexplorer
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.jpeg\shell\Imagres"; ValueType: string; ValueName: "MultiSelectModel"; ValueData: "Player"; Tasks: menuexplorer
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.jpeg\shell\Imagres"; ValueType: string; ValueName: "ExtendedSubCommandsKey"; ValueData: "Imagres.MenuKonteks"; Tasks: menuexplorer
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.png\shell\Imagres"; ValueType: string; ValueName: "MUIVerb"; ValueData: "{#NamaApl}"; Flags: uninsdeletekey; Tasks: menuexplorer
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.png\shell\Imagres"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\{#ExeApl}"",0"; Tasks: menuexplorer
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.png\shell\Imagres"; ValueType: string; ValueName: "MultiSelectModel"; ValueData: "Player"; Tasks: menuexplorer
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.png\shell\Imagres"; ValueType: string; ValueName: "ExtendedSubCommandsKey"; ValueData: "Imagres.MenuKonteks"; Tasks: menuexplorer
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.webp\shell\Imagres"; ValueType: string; ValueName: "MUIVerb"; ValueData: "{#NamaApl}"; Flags: uninsdeletekey; Tasks: menuexplorer
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.webp\shell\Imagres"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\{#ExeApl}"",0"; Tasks: menuexplorer
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.webp\shell\Imagres"; ValueType: string; ValueName: "MultiSelectModel"; ValueData: "Player"; Tasks: menuexplorer
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.webp\shell\Imagres"; ValueType: string; ValueName: "ExtendedSubCommandsKey"; ValueData: "Imagres.MenuKonteks"; Tasks: menuexplorer
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.tif\shell\Imagres"; ValueType: string; ValueName: "MUIVerb"; ValueData: "{#NamaApl}"; Flags: uninsdeletekey; Tasks: menuexplorer
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.tif\shell\Imagres"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\{#ExeApl}"",0"; Tasks: menuexplorer
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.tif\shell\Imagres"; ValueType: string; ValueName: "MultiSelectModel"; ValueData: "Player"; Tasks: menuexplorer
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.tif\shell\Imagres"; ValueType: string; ValueName: "ExtendedSubCommandsKey"; ValueData: "Imagres.MenuKonteks"; Tasks: menuexplorer
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.tiff\shell\Imagres"; ValueType: string; ValueName: "MUIVerb"; ValueData: "{#NamaApl}"; Flags: uninsdeletekey; Tasks: menuexplorer
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.tiff\shell\Imagres"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\{#ExeApl}"",0"; Tasks: menuexplorer
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.tiff\shell\Imagres"; ValueType: string; ValueName: "MultiSelectModel"; ValueData: "Player"; Tasks: menuexplorer
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.tiff\shell\Imagres"; ValueType: string; ValueName: "ExtendedSubCommandsKey"; ValueData: "Imagres.MenuKonteks"; Tasks: menuexplorer
+; Pembaruan dengan centang dimatikan: buang entri lama.
+Root: HKA; Subkey: "Software\Classes\Directory\shell\Imagres"; Flags: deletekey dontcreatekey; Check: not WizardIsTaskSelected('menuexplorer')
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.jpg\shell\Imagres"; Flags: deletekey dontcreatekey; Check: not WizardIsTaskSelected('menuexplorer')
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.jpeg\shell\Imagres"; Flags: deletekey dontcreatekey; Check: not WizardIsTaskSelected('menuexplorer')
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.png\shell\Imagres"; Flags: deletekey dontcreatekey; Check: not WizardIsTaskSelected('menuexplorer')
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.webp\shell\Imagres"; Flags: deletekey dontcreatekey; Check: not WizardIsTaskSelected('menuexplorer')
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.tif\shell\Imagres"; Flags: deletekey dontcreatekey; Check: not WizardIsTaskSelected('menuexplorer')
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.tiff\shell\Imagres"; Flags: deletekey dontcreatekey; Check: not WizardIsTaskSelected('menuexplorer')
+Root: HKA; Subkey: "{#KunciMenu}"; Flags: deletekey dontcreatekey; Check: not WizardIsTaskSelected('menuexplorer')
 
 [Run]
 Filename: "{app}\{#ExeApl}"; Description: "{cm:LaunchProgram,{#NamaApl}}"; Flags: nowait postinstall skipifsilent
