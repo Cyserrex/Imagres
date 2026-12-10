@@ -1,109 +1,60 @@
 # Imagres
 
 Imagres is a Windows image compressor for JPEG, PNG, WebP and TIFF. It reduces file size (and,
-optionally, resolution) while keeping the visual quality of your pictures.
+optionally, resolution) while keeping the visual quality of your pictures. It ships as a desktop
+app (`Imagres.exe`) and a command-line tool (`imagres-cli.exe`), both built on the same engine.
 
-> [!IMPORTANT]
-> Imagres is being rewritten in Rust. There is **no release yet**. The compression core is done
-> and tested; the desktop UI is not built yet. Until it is, the original C++/Qt code stays in this
-> repository for reference.
+> [!NOTE]
+> Imagres is young: 0.x releases are published as pre-releases. Please report problems in
+> [Issues](https://github.com/Cyserrex/Imagres/issues).
+
+## Download
+
+Get the latest build from [Releases](https://github.com/Cyserrex/Imagres/releases):
+
+- `Imagres-<version>-Setup.exe`: installer (per user by default, no admin rights needed)
+- `Imagres.exe`, `imagres-cli.exe`: portable executables
+- `SHA256SUMS.txt`: checksums of all the files above
+
+Requires Windows 10 (1809) or later, 64-bit. Other platforms are not planned.
+
+## Features
+
+- Lossy and lossless compression for JPEG, PNG, WebP and TIFF (via libcaesium: mozjpeg, oxipng,
+  libimagequant, libwebp)
+- **Max output size** mode: the best quality under a size limit (bytes, KB, MB or % of the original)
+- Convert between formats; resize by dimensions, percentage, long/short edge or fixed width/height
+- Side-by-side **preview** with zoom, computed in memory with exactly the same settings as the real run
+- Output to another folder (optionally keeping the folder structure), a filename suffix, or in place
+- Keep metadata and original file dates; move originals to the Recycle Bin or delete them afterwards
+- Import whole folders with filters (subfolders, file size, filename regex); drag and drop from Explorer
+- Parallel compression with cancellation; actions when finished (open folder, close, sleep, shut down)
+- English and Indonesian user interface, light and dark theme
+- Built-in updater that verifies the installer's SHA-256 before running it
+- **No telemetry**: the only network request is the optional update check to the GitHub API
+
+## Command line
+
+```powershell
+imagres-cli -o out photos\ -r --long-edge 1920 --max-size 500KB
+imagres-cli --same-folder --suffix _small -q 75 photos\ --include-regex "\.jpe?g$"
+imagres-cli -o out --format webp --dry-run --json image.png
+```
+
+Run `imagres-cli --help` for all options. Exit codes: `0` everything compressed or skipped,
+`1` a file failed or the run was cancelled, `2` usage error. Writing over the originals
+(`--same-folder` without `--suffix`) requires an explicit `--overwrite`.
 
 ## Origin and license
 
 Imagres is a fork of [Caesium Image Compressor](https://github.com/Lymphatus/caesium-image-compressor)
-v2.8.5, Copyright © Matteo Paonessa, released under the GNU General Public License v3.0.
-Compression itself is done by [libcaesium](https://github.com/Lymphatus/libcaesium) (Apache-2.0),
-by the same author.
+v2.8.5, Copyright © Matteo Paonessa, released under the GNU General Public License v3.0, rewritten
+from C++/Qt to Rust. Compression itself is done by [libcaesium](https://github.com/Lymphatus/libcaesium)
+(Apache-2.0), by the same author.
 
 Imagres is distributed under the same license: **GPL-3.0**, see [LICENSE](LICENSE). Imagres is not
 affiliated with or endorsed by the Caesium project. Please report Imagres issues here, not upstream.
-
-## Platform
-
-Windows 10 (1809) or later, 64-bit. Other platforms are not planned.
-
-## Roadmap
-
-| Phase | Scope | Status |
-|---|---|---|
-| 1 | `inti` crate: compression pipeline ported from Caesium, with tests | Done |
-| 2 | Thin command-line tool on top of `inti` | Planned |
-| 3 | Desktop UI (Slint), minimum feature set | Planned |
-| 4 | Feature parity with Caesium 2.8.5 (preview, resize, max size, tray, translations) | Planned |
-| 5 | Remove the C++/Qt code, installer, updater via GitHub Releases | Planned |
-
-Imagres sends no telemetry. The usage reporting and the Caesium update feed in the old C++ code
-will not be carried over.
-
-## Repository layout
-
-```
-Cargo.toml          Rust workspace
-crates/inti/        imagres_inti: compression pipeline, no UI
-  src/kompres.rs    compress one file (temp file, overwrite, trash, file dates)
-  src/resize.rs     target size calculation (port of Caesium's cResize)
-  src/batch.rs      parallel batch compression with cancellation
-  tests/alur.rs     integration tests on real files
-src/, views/, ...   original Caesium C++/Qt code (legacy, to be removed)
-```
-
-Identifiers and comments in the Rust code are in Indonesian.
-
-## Building (Rust)
-
-### Requirements
-
-- [Rust](https://rustup.rs/) 1.90 or newer with the `x86_64-pc-windows-gnu` toolchain
-- A MinGW-w64 toolchain, e.g. [WinLibs](https://winlibs.com/) (`winget install BrechtSanders.WinLibs.POSIX.MSVCRT`).
-  libcaesium builds C code (mozjpeg and others) and needs `gcc`, `as` and `dlltool`. `nasm`
-  is optional and enables mozjpeg's SIMD code.
-
-The WinLibs `mingw64\bin` folder must be at the **front** of `PATH` while building, otherwise the
-build fails inside `dlltool`:
-
-```powershell
-$env:PATH = "C:\path\to\winlibs\mingw64\bin;$env:PATH"
-```
-
-### Build and test
-
-```powershell
-cargo build --release
-cargo test -p imagres_inti
-```
-
-The first build compiles libcaesium and its C dependencies and takes a few minutes.
-
-The tests write real images into temporary folders. They never use the Recycle Bin: the
-"move original to Recycle Bin" path is not covered by automated tests.
-
-### Releases
-
-The [Rust workflow](.github/workflows/rilis.yml) runs the tests on every push and pull request
-(Windows, MSVC toolchain). On a push to `main` it also publishes a GitHub Release when:
-
-- the version in `Cargo.toml` (`[workspace.package] version`) has no `v<version>` tag yet, and
-- the workspace contains at least one binary target to attach.
-
-To release, bump the version in `Cargo.toml` and push to `main`. The release contains every
-`.exe` built from the workspace plus `SHA256SUMS.txt`; 0.x versions are marked as pre-release.
-Until the first binary exists (phase 2), the workflow only runs the tests.
-
-Once the desktop app (`Imagres.exe`) exists, the release also contains an installer,
-`Imagres-<version>-Setup.exe`, built with [Inno Setup 6](https://jrsoftware.org/isinfo.php) from
-[`installer/imagres.iss`](installer/imagres.iss). It installs per user by default (no admin
-rights needed) and can upgrade a running copy in place. `SHA256SUMS.txt` covers the installer
-too: the built-in updater (`crates/pembaruan`) refuses any installer whose checksum is missing
-or does not match. To build the installer locally:
-
-```powershell
-cargo build --release
-ISCC.exe /DVersi=0.1.0 installer\imagres.iss   # output in installer\Output\
-```
-
-The icon is generated by [`assets/buat_ikon.ps1`](assets/buat_ikon.ps1)
-(`powershell -File assets\buat_ikon.ps1`), which rewrites `assets/imagres.png` and
-`assets/imagres.ico`.
+The original C++/Qt code is available in this repository's history before the Rust rewrite.
 
 ## Behavior notes
 
@@ -116,12 +67,83 @@ Imagres follows Caesium 2.8.5 closely. Intentional differences:
   output file already exists next to the input. Caesium skipped it in that case.
 - **One-step format conversion.** Conversion is done by libcaesium directly instead of saving an
   intermediate copy at quality 100 first.
-- **Progressive JPEG fallback.** With progressive encoding (the default), mozjpeg rejects some
-  real-world JPEGs (`Internal JPEG error: 40`, 3 of 40 stock Windows JPEGs in our tests). Imagres
-  retries those files as baseline JPEG and reports a warning instead of failing.
+- **Progressive JPEG fallback.** When mozjpeg is compiled with GCC (the `windows-gnu` toolchain),
+  it rejects some real-world JPEGs in progressive mode (`Internal JPEG error: 40`, 3 of 40 stock
+  Windows JPEGs in our tests). Imagres then retries the file as baseline JPEG and reports a
+  warning instead of failing. Release builds use MSVC, where this was not observed.
+- **Updates** come from this repository's GitHub Releases and use the Windows certificate store
+  and proxy settings, so they also work behind corporate proxies.
 
-## Legacy C++/Qt build
+Known gaps compared to Caesium: the file list supports single selection only, and there is no
+system tray icon.
 
-The original Caesium code is still buildable with Qt 6.8 (MinGW), CMake and Rust, as described in
-the [upstream README](https://github.com/Lymphatus/caesium-image-compressor#build-from-source).
-It is kept only as a reference during the rewrite and is not maintained.
+## Repository layout
+
+```
+Cargo.toml             Rust workspace (version in [workspace.package])
+crates/inti/           imagres_inti: compression engine, no UI
+  src/kompres.rs       compress one file (temp file, overwrite, trash, file dates)
+  src/pratinjau.rs     in-memory preview with the same parameters
+  src/impor.rs         collect files from folders, with filters
+  src/resize.rs        target size calculation (port of Caesium's cResize)
+  src/batch.rs         parallel batch compression with cancellation
+crates/cli/            imagres-cli.exe
+crates/app/            Imagres.exe: Slint desktop app (translations in lang/)
+crates/pembaruan/      updater: GitHub Releases check, download, SHA-256 verification
+installer/             Inno Setup 6 script
+assets/                icon and the script that generates it
+```
+
+Identifiers and comments in the Rust code are in Indonesian; user-facing text is English with an
+Indonesian translation.
+
+## Building
+
+### Requirements
+
+- [Rust](https://rustup.rs/) 1.90 or newer. CI and releases use the default MSVC toolchain
+  (Visual Studio Build Tools). The GNU toolchain (`x86_64-pc-windows-gnu`) also works locally.
+- For the GNU toolchain: a MinGW-w64 toolchain such as [WinLibs](https://winlibs.com/)
+  (`winget install BrechtSanders.WinLibs.POSIX.MSVCRT`), with its `mingw64\bin` folder at the
+  **front** of `PATH` while building, otherwise the build fails inside `dlltool`:
+
+  ```powershell
+  $env:PATH = "C:\path\to\winlibs\mingw64\bin;$env:PATH"
+  ```
+- For MSVC: C code must be compiled as C11, as CI does: `$env:CFLAGS_x86_64_pc_windows_msvc = "/std:c11"`.
+- Optional: `nasm` on `PATH` enables mozjpeg's SIMD code.
+
+### Build and test
+
+```powershell
+cargo build --release
+cargo test --workspace
+```
+
+The first build compiles libcaesium, its C dependencies and Slint, and takes several minutes.
+Outputs: `target\release\Imagres.exe` and `target\release\imagres-cli.exe`.
+
+The tests write real images into temporary folders. They never use the Recycle Bin, and they
+never trigger sleep or shutdown (those paths are tested with a mock).
+
+### Releases
+
+The [Rust workflow](.github/workflows/rilis.yml) runs the tests on every push and pull request
+(Windows, MSVC toolchain). On a push to `main` it publishes a GitHub Release `v<version>` when the
+version in `Cargo.toml` (`[workspace.package] version`) has no tag yet. **To release, bump the
+version in `Cargo.toml` and push to `main`.** 0.x versions are marked as pre-release.
+
+The release contains `Imagres.exe`, `imagres-cli.exe`, the installer `Imagres-<version>-Setup.exe`
+built with [Inno Setup 6](https://jrsoftware.org/isinfo.php) from
+[`installer/imagres.iss`](installer/imagres.iss), and `SHA256SUMS.txt`. The checksums cover the
+installer too: the built-in updater refuses any installer whose checksum is missing or does not
+match. To build the installer locally:
+
+```powershell
+cargo build --release
+ISCC.exe /DVersi=0.1.0 installer\imagres.iss   # output in installer\Output\
+```
+
+The icon is generated by [`assets/buat_ikon.ps1`](assets/buat_ikon.ps1)
+(`powershell -File assets\buat_ikon.ps1`), which rewrites `assets/imagres.png` and
+`assets/imagres.ico`.
