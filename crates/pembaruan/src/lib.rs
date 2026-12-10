@@ -78,7 +78,15 @@ fn user_agent() -> String {
 }
 
 fn agen(batas_waktu: Duration) -> ureq::Agent {
+    // TLS lewat SChannel Windows dengan trust store sistem (seperti browser), dan
+    // proxy dari pengaturan Windows: updater tetap jalan di jaringan kantor yang
+    // memakai proxy/inspeksi TLS. Tanpa kode C (aws-lc) yang harus dikompilasi.
+    let tls = ureq::tls::TlsConfig::builder()
+        .provider(ureq::tls::TlsProvider::NativeTls)
+        .root_certs(ureq::tls::RootCerts::PlatformVerifier)
+        .build();
     ureq::Agent::config_builder()
+        .tls_config(tls)
         .timeout_connect(Some(Duration::from_secs(20)))
         .timeout_global(Some(batas_waktu))
         .build()
