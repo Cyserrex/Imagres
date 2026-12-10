@@ -7,6 +7,7 @@ pub mod batch;
 pub mod impor;
 pub mod kompres;
 pub mod opsi;
+pub mod pesan;
 pub mod pratinjau;
 pub mod resize;
 

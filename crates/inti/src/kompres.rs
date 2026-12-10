@@ -127,7 +127,7 @@ pub fn kompres_satu(masukan: &Path, opsi: &Opsi) -> Result<Hasil, Galat> {
             let mut p = params;
             p.jpeg.progressive = false;
             jalankan_libcaesium(masukan, &temp, opsi, p, konversi, ukuran_asli)?;
-            peringatan.push("Saved as baseline (non-progressive) JPEG: progressive encoding failed for this image".to_owned());
+            peringatan.push(crate::pesan::non_progresif());
         } else {
             return Err(g);
         }
@@ -190,8 +190,8 @@ pub fn kompres_satu(masukan: &Path, opsi: &Opsi) -> Result<Hasil, Galat> {
             };
             if let Err(e) = hasil {
                 peringatan.push(match nasib {
-                    NasibAsli::KeSampah => format!("Could not move the original file to the Recycle Bin: {e}"),
-                    NasibAsli::Hapus => format!("Could not delete the original file: {e}"),
+                    NasibAsli::KeSampah => format!("{}: {e}", crate::pesan::GAGAL_KE_SAMPAH),
+                    NasibAsli::Hapus => format!("{}: {e}", crate::pesan::GAGAL_HAPUS_ASLI),
                 });
             }
         }
@@ -199,7 +199,7 @@ pub fn kompres_satu(masukan: &Path, opsi: &Opsi) -> Result<Hasil, Galat> {
 
     if opsi.tanggal.ada() {
         if let Err(e) = salin_tanggal(&jalur_keluaran, &tanggal_asli, opsi) {
-            peringatan.push(format!("Could not keep file dates: {e}"));
+            peringatan.push(format!("{}: {e}", crate::pesan::GAGAL_TANGGAL));
         }
     }
 

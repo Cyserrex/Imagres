@@ -1,0 +1,607 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: imagres_app\n"
+"Language: id\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+# --- Menu & bilah alat ---
+msgid "File"
+msgstr "Berkas"
+
+msgid "Add files…"
+msgstr "Tambah berkas…"
+
+msgid "Add folder…"
+msgstr "Tambah folder…"
+
+msgid "Advanced import…"
+msgstr "Impor lanjutan…"
+
+msgid "Exit"
+msgstr "Keluar"
+
+msgid "Edit"
+msgstr "Sunting"
+
+msgid "Remove selected"
+msgstr "Hapus yang dipilih"
+
+msgid "Clear list"
+msgstr "Kosongkan daftar"
+
+msgid "Open output file"
+msgstr "Buka berkas hasil"
+
+msgid "Show in folder"
+msgstr "Tampilkan di folder"
+
+msgid "Preferences…"
+msgstr "Preferensi…"
+
+msgid "Compression"
+msgstr "Kompresi"
+
+msgid "Compress"
+msgstr "Kompres"
+
+msgid "Compress again only failed"
+msgstr "Kompres ulang yang gagal saja"
+
+msgid "Cancel"
+msgstr "Batal"
+
+msgid "Help"
+msgstr "Bantuan"
+
+msgid "Check for updates"
+msgstr "Periksa pembaruan"
+
+msgid "About Imagres"
+msgstr "Tentang Imagres"
+
+msgid "Remove"
+msgstr "Hapus"
+
+msgid "Open output"
+msgstr "Buka hasil"
+
+msgid "{} files"
+msgstr "{} berkas"
+
+# --- Tabel ---
+msgid "Name"
+msgstr "Nama"
+
+msgid "Size"
+msgstr "Ukuran"
+
+msgid "Resolution"
+msgstr "Resolusi"
+
+msgid "Saved"
+msgstr "Hemat"
+
+msgid "Status"
+msgstr "Status"
+
+msgid "Drag images or folders here, or use Add files…"
+msgstr "Seret gambar atau folder ke sini, atau pakai Tambah berkas…"
+
+# --- Pratinjau ---
+msgid "Preview"
+msgstr "Pratinjau"
+
+msgid "Side by side"
+msgstr "Berdampingan"
+
+msgid "Original only"
+msgstr "Asli saja"
+
+msgid "Compressed only"
+msgstr "Hasil saja"
+
+msgid "Fit"
+msgstr "Pas"
+
+msgid "Original"
+msgstr "Asli"
+
+msgid "Compressed"
+msgstr "Terkompres"
+
+msgid "will be skipped: not smaller than the original"
+msgstr "akan dilewati: tidak lebih kecil dari asli"
+
+msgid "Loading preview…"
+msgstr "Memuat pratinjau…"
+
+msgid "Select a file in the list to preview it"
+msgstr "Pilih berkas di daftar untuk melihat pratinjaunya"
+
+msgid "Cannot open image: {0}"
+msgstr "Gambar tidak bisa dibuka: {0}"
+
+msgid "Cannot display result: {0}"
+msgstr "Hasil tidak bisa ditampilkan: {0}"
+
+msgid "Compression failed"
+msgstr "Kompresi gagal"
+
+# --- Bilah status ---
+msgid "When finished:"
+msgstr "Setelah selesai:"
+
+msgid "Do nothing"
+msgstr "Tidak ada"
+
+msgid "Open output folder"
+msgstr "Buka folder hasil"
+
+msgid "Close Imagres"
+msgstr "Tutup Imagres"
+
+msgid "Sleep"
+msgstr "Tidurkan komputer"
+
+msgid "Shut down"
+msgstr "Matikan komputer"
+
+msgid "Retry failed"
+msgstr "Ulangi yang gagal"
+
+msgid "Cancelling…"
+msgstr "Membatalkan…"
+
+msgid "Ready"
+msgstr "Siap"
+
+msgid "Importing…"
+msgstr "Mengimpor…"
+
+msgid "Compressing…"
+msgstr "Mengompres…"
+
+msgid "Drop images or folders to add them"
+msgstr "Lepaskan gambar atau folder untuk menambahkannya"
+
+# --- Impor ---
+msgid "Advanced import"
+msgstr "Impor lanjutan"
+
+msgid "Folder"
+msgstr "Folder"
+
+msgid "Browse…"
+msgstr "Telusuri…"
+
+msgid "Include subfolders"
+msgstr "Sertakan subfolder"
+
+msgid "Skip files by size"
+msgstr "Lewati berkas menurut ukuran"
+
+msgid "Larger than"
+msgstr "Lebih besar dari"
+
+msgid "Equal to"
+msgstr "Sama dengan"
+
+msgid "Smaller than"
+msgstr "Lebih kecil dari"
+
+msgid "bytes"
+msgstr "byte"
+
+msgid "File name (regex)"
+msgstr "Nama berkas (regex)"
+
+msgid "e.g. ^IMG_.*\\.jpe?g$"
+msgstr "mis. ^IMG_.*\\.jpe?g$"
+
+msgid "Import"
+msgstr "Impor"
+
+msgid "Choose a folder to import"
+msgstr "Pilih folder yang akan diimpor"
+
+msgid "Add images"
+msgstr "Tambah gambar"
+
+msgid "Images"
+msgstr "Gambar"
+
+msgid "Add a folder"
+msgstr "Tambah folder"
+
+msgid "The folder does not exist."
+msgstr "Folder tidak ada."
+
+msgid "Files cannot be added while compressing"
+msgstr "Berkas tidak bisa ditambahkan saat sedang mengompres"
+
+msgid "No supported images were found."
+msgstr "Tidak ada gambar yang didukung."
+
+msgid "Invalid regular expression: {0}"
+msgstr "Regex tidak valid: {0}"
+
+msgid "{0} files added."
+msgstr "{0} berkas ditambahkan."
+
+msgid "{0} already in the list."
+msgstr "{0} sudah ada di daftar."
+
+# --- Preferensi ---
+msgid "Preferences"
+msgstr "Preferensi"
+
+msgid "Language"
+msgstr "Bahasa"
+
+msgid "System default"
+msgstr "Ikuti sistem"
+
+msgid "Theme"
+msgstr "Tema"
+
+msgid "Light"
+msgstr "Terang"
+
+msgid "Dark"
+msgstr "Gelap"
+
+msgid "Threads"
+msgstr "Jumlah thread"
+
+msgid "Include subfolders when adding a folder"
+msgstr "Sertakan subfolder saat menambah folder"
+
+msgid "Check for updates at startup"
+msgstr "Periksa pembaruan saat aplikasi dibuka"
+
+msgid "Include pre-releases"
+msgstr "Sertakan versi prarilis"
+
+msgid "Ask before closing while compressing"
+msgstr "Tanya sebelum menutup saat sedang mengompres"
+
+msgid "Remember window size"
+msgstr "Ingat ukuran jendela"
+
+msgid "Reset all settings…"
+msgstr "Reset semua pengaturan…"
+
+msgid "Close"
+msgstr "Tutup"
+
+msgid "Settings were reset"
+msgstr "Pengaturan direset"
+
+msgid "The settings file was damaged and has been backed up to {0}. Default settings are used."
+msgstr "Berkas pengaturan rusak dan sudah dicadangkan ke {0}. Pengaturan bawaan dipakai."
+
+msgid "Reset all settings"
+msgstr "Reset semua pengaturan"
+
+msgid "All options and preferences will return to their defaults. Continue?"
+msgstr "Semua opsi dan preferensi akan kembali ke nilai bawaan. Lanjutkan?"
+
+msgid "Reset"
+msgstr "Reset"
+
+msgid "OK"
+msgstr "OK"
+
+# --- Tentang ---
+msgid "A fast, private image compressor for Windows. Everything runs on your computer; no data is collected or sent."
+msgstr "Pengompres gambar yang cepat dan privat untuk Windows. Semua diproses di komputer Anda; tidak ada data yang dikumpulkan atau dikirim."
+
+msgid "Based on Caesium Image Compressor by Matteo Paonessa."
+msgstr "Berbasis Caesium Image Compressor karya Matteo Paonessa."
+
+msgid "Compression engine: libcaesium (Apache-2.0)."
+msgstr "Mesin kompresi: libcaesium (Apache-2.0)."
+
+msgid "License: GNU General Public License v3.0 only (GPL-3.0-only)."
+msgstr "Lisensi: GNU General Public License v3.0 saja (GPL-3.0-only)."
+
+# --- Pembaruan ---
+msgid "Update available"
+msgstr "Pembaruan tersedia"
+
+msgid "Imagres {} is available. You are using {}."
+msgstr "Imagres {} sudah tersedia. Anda memakai {}."
+
+msgid "pre-release"
+msgstr "prarilis"
+
+msgid "Release page"
+msgstr "Halaman rilis"
+
+msgid "Later"
+msgstr "Nanti"
+
+msgid "Download and install"
+msgstr "Unduh dan pasang"
+
+msgid "Checking for updates…"
+msgstr "Memeriksa pembaruan…"
+
+msgid "Wait until compression is finished."
+msgstr "Tunggu sampai kompresi selesai."
+
+msgid "Downloading the installer…"
+msgstr "Mengunduh installer…"
+
+msgid "Starting the installer…"
+msgstr "Menjalankan installer…"
+
+msgid "You are using the latest version ({0})."
+msgstr "Anda sudah memakai versi terbaru ({0})."
+
+msgid "Could not check for updates: {0}"
+msgstr "Pembaruan tidak bisa diperiksa: {0}"
+
+msgid "Update failed: {0}"
+msgstr "Pembaruan gagal: {0}"
+
+# --- Panel opsi ---
+msgid "Mode"
+msgstr "Mode"
+
+msgid "Quality"
+msgstr "Kualitas"
+
+msgid "Maximum output size"
+msgstr "Ukuran hasil maksimum"
+
+msgid "Maximum size"
+msgstr "Ukuran maksimum"
+
+msgid "Lossless"
+msgstr "Lossless"
+
+msgid "Keep metadata (EXIF)"
+msgstr "Simpan metadata EXIF"
+
+msgid "Chroma subsampling"
+msgstr "Subsampling kroma"
+
+msgid "Auto"
+msgstr "Otomatis"
+
+msgid "Progressive"
+msgstr "Progresif"
+
+msgid "Optimization level"
+msgstr "Level optimasi"
+
+msgid "Compression method"
+msgstr "Metode kompresi"
+
+msgid "Uncompressed"
+msgstr "Tanpa kompresi"
+
+msgid "Deflate level"
+msgstr "Level deflate"
+
+msgid "Fast"
+msgstr "Cepat"
+
+msgid "Balanced"
+msgstr "Seimbang"
+
+msgid "Best"
+msgstr "Terbaik"
+
+msgid "Resize"
+msgstr "Ubah ukuran"
+
+msgid "No resize"
+msgstr "Tidak diubah"
+
+msgid "Dimensions"
+msgstr "Dimensi"
+
+msgid "Percentage"
+msgstr "Persentase"
+
+msgid "Short edge"
+msgstr "Sisi pendek"
+
+msgid "Long edge"
+msgstr "Sisi panjang"
+
+msgid "Fixed width"
+msgstr "Lebar tetap"
+
+msgid "Fixed height"
+msgstr "Tinggi tetap"
+
+msgid "Width (px)"
+msgstr "Lebar (px)"
+
+msgid "Height (px)"
+msgstr "Tinggi (px)"
+
+msgid "Width (%)"
+msgstr "Lebar (%)"
+
+msgid "Height (%)"
+msgstr "Tinggi (%)"
+
+msgid "Edge (px)"
+msgstr "Sisi (px)"
+
+msgid "Do not enlarge"
+msgstr "Jangan perbesar"
+
+msgid "Output"
+msgstr "Keluaran"
+
+msgid "Same folder as input"
+msgstr "Folder yang sama dengan masukan"
+
+msgid "Output folder"
+msgstr "Folder keluaran"
+
+msgid "Keep folder structure"
+msgstr "Pertahankan struktur folder"
+
+msgid "Suffix"
+msgstr "Akhiran"
+
+msgid "e.g. _compressed"
+msgstr "mis. _kecil"
+
+msgid "Format"
+msgstr "Format"
+
+msgid "Same as input"
+msgstr "Sama dengan masukan"
+
+msgid "Skip if the result is bigger"
+msgstr "Lewati jika hasil lebih besar"
+
+msgid "Keep original dates"
+msgstr "Pertahankan tanggal asli"
+
+msgid "Created"
+msgstr "Dibuat"
+
+msgid "Modified"
+msgstr "Diubah"
+
+msgid "Accessed"
+msgstr "Diakses"
+
+msgid "Move originals after compression"
+msgstr "Pindahkan berkas asli sesudah dikompres"
+
+msgid "Move to"
+msgstr "Pindahkan ke"
+
+msgid "Recycle Bin"
+msgstr "Recycle Bin"
+
+msgid "Delete permanently"
+msgstr "Hapus permanen"
+
+msgid "Choose the output folder"
+msgstr "Pilih folder keluaran"
+
+# --- Kompresi ---
+msgid "Choose an output folder (full path), or enable 'Same folder as input'."
+msgstr "Pilih folder keluaran (jalur lengkap), atau aktifkan 'Folder yang sama dengan masukan'."
+
+msgid "The original files will be OVERWRITTEN by the compressed files (same folder, no suffix)."
+msgstr "Berkas asli akan DITIMPA oleh hasil kompresi (folder sama, tanpa akhiran)."
+
+msgid "The original files will be PERMANENTLY DELETED after compression. They will not go to the Recycle Bin."
+msgstr "Berkas asli akan DIHAPUS PERMANEN sesudah dikompres. Berkas tidak masuk ke Recycle Bin."
+
+msgid "This cannot be undone. This question will not be asked again for this setting. Continue?"
+msgstr "Tindakan ini tidak bisa dibatalkan. Pertanyaan ini tidak akan muncul lagi untuk pengaturan ini. Lanjutkan?"
+
+msgid "Originals will be changed"
+msgstr "Berkas asli akan berubah"
+
+msgid "Continue"
+msgstr "Lanjutkan"
+
+msgid "Cancelling: waiting for the files in progress…"
+msgstr "Membatalkan: menunggu berkas yang sedang diproses…"
+
+msgid "Compression cancelled"
+msgstr "Kompresi dibatalkan"
+
+msgid "Compression finished"
+msgstr "Kompresi selesai"
+
+msgid "Going to sleep"
+msgstr "Komputer akan tidur"
+
+msgid "Shutting down"
+msgstr "Komputer akan dimatikan"
+
+msgid "Compression finished. The computer will go to sleep in {0} seconds."
+msgstr "Kompresi selesai. Komputer akan tidur dalam {0} detik."
+
+msgid "Compression finished. The computer will shut down in {0} seconds."
+msgstr "Kompresi selesai. Komputer akan dimatikan dalam {0} detik."
+
+msgid "Compression in progress"
+msgstr "Kompresi sedang berjalan"
+
+msgid "Imagres is still compressing. Stop and close? Files already in progress will be finished first."
+msgstr "Imagres masih mengompres. Hentikan dan tutup? Berkas yang sedang diproses akan diselesaikan dulu."
+
+msgid "Stop and close"
+msgstr "Hentikan dan tutup"
+
+msgid "Closing after the files in progress are finished…"
+msgstr "Menutup setelah berkas yang sedang diproses selesai…"
+
+msgid "Error: {0}"
+msgstr "Galat: {0}"
+
+msgid "Queued"
+msgstr "Antre"
+
+msgid "Skipped: result was not smaller"
+msgstr "Dilewati: hasil tidak lebih kecil"
+
+msgid "Cancelled"
+msgstr "Dibatalkan"
+
+msgid "{0} of {1} files processed, saved {2} ({3}) in {4}."
+msgstr "{0} dari {1} berkas diproses, hemat {2} ({3}) dalam {4}."
+
+msgid "{0} skipped."
+msgstr "{0} dilewati."
+
+msgid "{0} failed."
+msgstr "{0} gagal."
+
+msgid "{0} cancelled."
+msgstr "{0} dibatalkan."
+
+msgid "Saved as baseline JPEG (progressive encoding failed for this image)"
+msgstr "Disimpan sebagai JPEG non-progresif (mode progresif gagal untuk gambar ini)"
+
+msgid "The original could not be moved to the Recycle Bin"
+msgstr "Berkas asli gagal dipindah ke Recycle Bin"
+
+msgid "The original could not be deleted"
+msgstr "Berkas asli gagal dihapus"
+
+msgid "File dates could not be preserved"
+msgstr "Tanggal berkas tidak bisa dipertahankan"
+
+# --- Tata letak ringkas ---
+msgid "Chroma"
+msgstr "Kroma"
+
+msgid "Optimization"
+msgstr "Optimasi"
+
+msgid "Method"
+msgstr "Metode"
+
+msgid "After compression"
+msgstr "Sesudah kompresi"
+
+msgid "baseline"
+msgstr "non-progresif"
+
+msgid "with warnings"
+msgstr "dengan peringatan"
+
+msgid "Skipped"
+msgstr "Dilewati"
+
+msgid "Error"
+msgstr "Galat"

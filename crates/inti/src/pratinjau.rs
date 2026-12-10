@@ -45,7 +45,7 @@ pub fn pratinjau(masukan: &Path, opsi: &Opsi) -> Result<Pratinjau, Galat> {
         Err(g) if params.jpeg.progressive && g.0.starts_with("Internal JPEG error") => {
             let mut p = params;
             p.jpeg.progressive = false;
-            peringatan.push("Saved as baseline (non-progressive) JPEG: progressive encoding failed for this image".to_owned());
+            peringatan.push(crate::pesan::non_progresif());
             jalankan(isi, opsi, p, konversi, ukuran_asli)?
         }
         Err(g) => return Err(g),

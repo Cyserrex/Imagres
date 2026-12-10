@@ -1,0 +1,989 @@
+// Jendela utama Imagres. Hanya tata letak dan pengikatan; semua logika di Rust.
+
+import {
+    Button, CheckBox, ComboBox, LineEdit, Palette, ProgressIndicator, SpinBox, Spinner, TextEdit,
+} from "std-widgets.slint";
+import { Bidang, Ikon, Lapisan, Pemisah, Penampil, TombolIkon } from "komponen.slint";
+import { OpsiUi, PanelOpsi } from "panel_opsi.slint";
+import { TabelBerkas } from "tabel.slint";
+
+export { OpsiUi }
+
+export struct PanelUi {
+    tab: int,
+}
+
+export struct PrefUi {
+    bahasa: int,
+    tema: int,
+    thread: int,
+    cek-pembaruan: bool,
+    prarilis: bool,
+    tanya-tutup: bool,
+    ingat-jendela: bool,
+    impor-subfolder: bool,
+}
+
+export struct ImporUi {
+    folder: string,
+    subfolder: bool,
+    filter-ukuran: bool,
+    kondisi: int,
+    nilai: int,
+    satuan: int,
+    regex: string,
+}
+
+export component AppWindow inherits Window {
+    title: "Imagres";
+    icon: root.ikon;
+    min-width: 900px;
+    min-height: 600px;
+    preferred-width: 1100px;
+    preferred-height: 700px;
+    background: Palette.background;
+    default-font-size: 13px;
+
+    in property <image> ikon;
+    in property <string> versi;
+
+    // --- keadaan utama ---
+    in-out property <OpsiUi> opsi;
+    in-out property <PanelUi> panel;
+    in-out property <PrefUi> pref;
+    in property <int> cpu-maks: 1;
+    in property <bool> sistem-gelap;
+    property <bool> tema-pernah-diatur;
+
+    in property <[[StandardListViewItem]]> baris;
+    in-out property <int> baris-terpilih: -1;
+    in property <int> jumlah-berkas;
+    in property <bool> terpilih-ada-hasil;
+    in property <bool> sedang-kompres;
+    in property <bool> sedang-batal;
+    in property <bool> sedang-impor;
+    in property <bool> ada-gagal;
+    in property <float> kemajuan;
+    in property <string> teks-kemajuan;
+    in property <string> teks-waktu;
+    in property <string> teks-status;
+    in-out property <int> aksi-selesai;
+    in property <bool> seret-aktif;
+    property <bool> sibuk: root.sedang-kompres || root.sedang-impor;
+
+    // --- pratinjau ---
+    in-out property <bool> buka-pratinjau: true;
+    in-out property <float> rasio-pratinjau: 0.38;
+    property <float> awal-rasio;
+    property <string> tip-teks;
+    property <length> tip-x;
+    property <length> tip-y;
+    in property <bool> pratinjau-ada;
+    in property <bool> pratinjau-sibuk;
+    in property <image> pratinjau-asli;
+    in property <image> pratinjau-hasil;
+    in property <int> pratinjau-lebar: 1;
+    in property <int> pratinjau-tinggi: 1;
+    in property <string> pratinjau-info-asli;
+    in property <string> pratinjau-info-hasil;
+    in property <string> pratinjau-pesan;
+    in property <bool> pratinjau-dilewati;
+    in-out property <int> pratinjau-mode;
+    in-out property <float> zoom;
+    in-out property <length> geser-x;
+    in-out property <length> geser-y;
+
+    // --- dialog ---
+    in-out property <bool> tampil-pref;
+    in-out property <bool> tampil-tentang;
+    in-out property <bool> tampil-impor;
+    in-out property <bool> tampil-pembaruan;
+    in-out property <bool> tampil-hitung-mundur;
+    in-out property <int> dialog-jenis; // 0 tidak ada, 1 konfirmasi, 2 info
+    in property <string> dialog-judul;
+    in property <string> dialog-pesan;
+    in property <string> dialog-ya;
+    in property <string> dialog-tidak;
+    in-out property <ImporUi> impor;
+    in property <string> pembaruan-versi;
+    in property <string> pembaruan-judul;
+    in property <string> pembaruan-catatan;
+    in property <bool> pembaruan-prarilis;
+    in property <bool> pembaruan-sibuk;
+    in property <string> pembaruan-pesan;
+    in property <string> hitung-judul;
+    in property <string> hitung-teks;
+    in property <float> hitung-kemajuan;
+    property <bool> ada-dialog: root.tampil-pref || root.tampil-tentang || root.tampil-impor || root.tampil-pembaruan
+        || root.tampil-hitung-mundur || root.dialog-jenis != 0;
+
+    // --- callback ---
+    callback tambah-berkas();
+    callback tambah-folder();
+    callback buka-impor-lanjutan();
+    callback impor-pilih-folder();
+    callback impor-jalankan();
+    pure callback cek-regex(string) -> string;
+    callback hapus-terpilih();
+    callback bersihkan();
+    callback buka-hasil();
+    callback tampilkan-di-folder();
+    callback urutkan(int, bool);
+    callback baris-dipilih(int);
+    callback kompres();
+    callback kompres-gagal();
+    callback batal();
+    callback pilih-folder-keluaran();
+    callback opsi-berubah();
+    callback panel-berubah();
+    callback pref-berubah();
+    callback reset-pengaturan();
+    callback dialog-jawab(bool);
+    callback hitung-batal();
+    callback cek-pembaruan();
+    callback pembaruan-pasang();
+    callback pembaruan-halaman();
+    callback buka-tautan(string);
+    callback keluar();
+
+    changed opsi => { root.opsi-berubah(); }
+    changed pref => {
+        root.terapkan-tema();
+        root.pref-berubah();
+    }
+    changed sistem-gelap => { root.terapkan-tema(); }
+    changed buka-pratinjau => { root.panel-berubah(); }
+    changed rasio-pratinjau => { root.panel-berubah(); }
+    changed panel => { root.panel-berubah(); }
+
+    function tampilkan-tip(tampil: bool, teks: string, x: length, y: length) {
+        if (tampil && teks != "") {
+            root.tip-teks = teks;
+            root.tip-x = x;
+            root.tip-y = y;
+        } else {
+            root.tip-teks = "";
+        }
+    }
+
+    // Tema "Sistem" dibiarkan mengikuti Slint sampai pengguna pernah memilih
+    // tema lain; sesudah itu "Sistem" memakai `sistem-gelap` dari Rust.
+    function terapkan-tema() {
+        if (root.pref.tema == 1) {
+            Palette.color-scheme = ColorScheme.light;
+            root.tema-pernah-diatur = true;
+        } else if (root.pref.tema == 2) {
+            Palette.color-scheme = ColorScheme.dark;
+            root.tema-pernah-diatur = true;
+        } else if (root.tema-pernah-diatur) {
+            Palette.color-scheme = root.sistem-gelap ? ColorScheme.dark : ColorScheme.light;
+        }
+    }
+
+    function zoom-roda(delta: float, skala: float) {
+        root.zoom = max(0.05, min(16.0, skala * (delta > 0 ? 1.2 : 1.0 / 1.2)));
+    }
+
+    MenuBar {
+        Menu {
+            title: @tr("File");
+            MenuItem {
+                title: @tr("Add files…");
+                enabled: !root.sibuk;
+                activated => { root.tambah-berkas(); }
+            }
+            MenuItem {
+                title: @tr("Add folder…");
+                enabled: !root.sibuk;
+                activated => { root.tambah-folder(); }
+            }
+            MenuItem {
+                title: @tr("Advanced import…");
+                enabled: !root.sibuk;
+                activated => { root.buka-impor-lanjutan(); }
+            }
+            MenuSeparator { }
+            MenuItem {
+                title: @tr("Exit");
+                activated => { root.keluar(); }
+            }
+        }
+        Menu {
+            title: @tr("Edit");
+            MenuItem {
+                title: @tr("Remove selected");
+                enabled: !root.sibuk && root.baris-terpilih >= 0;
+                activated => { root.hapus-terpilih(); }
+            }
+            MenuItem {
+                title: @tr("Clear list");
+                enabled: !root.sibuk && root.jumlah-berkas > 0;
+                activated => { root.bersihkan(); }
+            }
+            MenuSeparator { }
+            MenuItem {
+                title: @tr("Open output file");
+                enabled: root.terpilih-ada-hasil;
+                activated => { root.buka-hasil(); }
+            }
+            MenuItem {
+                title: @tr("Show in folder");
+                enabled: root.baris-terpilih >= 0;
+                activated => { root.tampilkan-di-folder(); }
+            }
+            MenuSeparator { }
+            MenuItem {
+                title: @tr("Preferences…");
+                activated => { root.tampil-pref = true; }
+            }
+        }
+        Menu {
+            title: @tr("Compression");
+            MenuItem {
+                title: @tr("Compress");
+                enabled: !root.sibuk && root.jumlah-berkas > 0;
+                activated => { root.kompres(); }
+            }
+            MenuItem {
+                title: @tr("Compress again only failed");
+                enabled: !root.sibuk && root.ada-gagal;
+                activated => { root.kompres-gagal(); }
+            }
+            MenuItem {
+                title: @tr("Cancel");
+                enabled: root.sedang-kompres && !root.sedang-batal;
+                activated => { root.batal(); }
+            }
+        }
+        Menu {
+            title: @tr("Help");
+            MenuItem {
+                title: @tr("Check for updates");
+                activated => { root.cek-pembaruan(); }
+            }
+            MenuItem {
+                title: @tr("About Imagres");
+                activated => { root.tampil-tentang = true; }
+            }
+        }
+    }
+
+    utama := FocusScope {
+        key-pressed(e) => {
+            if (root.ada-dialog) {
+                return reject;
+            }
+            if (e.text == Key.Delete && !root.sibuk && root.baris-terpilih >= 0) {
+                root.hapus-terpilih();
+                return accept;
+            }
+            if (e.text == Key.UpArrow && root.baris-terpilih > 0) {
+                root.baris-terpilih -= 1;
+                root.baris-dipilih(root.baris-terpilih);
+                return accept;
+            }
+            if (e.text == Key.DownArrow && root.baris-terpilih < root.jumlah-berkas - 1) {
+                root.baris-terpilih += 1;
+                root.baris-dipilih(root.baris-terpilih);
+                return accept;
+            }
+            if (e.modifiers.control && (e.text == "o" || e.text == "O") && !root.sibuk) {
+                root.tambah-berkas();
+                return accept;
+            }
+            reject
+        }
+
+        VerticalLayout {
+            // Bilah alat ikon.
+            HorizontalLayout {
+                padding: 4px;
+                padding-left: 6px;
+                padding-right: 8px;
+                spacing: 2px;
+                height: 38px;
+                TombolIkon {
+                    ikon: Ikon.tambah-berkas;
+                    tip: @tr("Add files…") + "  (Ctrl+O)";
+                    aktif: !root.sibuk;
+                    clicked => { root.tambah-berkas(); }
+                    hover(h) => { root.tampilkan-tip(h, self.tip, self.absolute-position.x, self.absolute-position.y + self.height); }
+                }
+                TombolIkon {
+                    ikon: Ikon.tambah-folder;
+                    tip: @tr("Add folder…");
+                    aktif: !root.sibuk;
+                    clicked => { root.tambah-folder(); }
+                    hover(h) => { root.tampilkan-tip(h, self.tip, self.absolute-position.x, self.absolute-position.y + self.height); }
+                }
+                TombolIkon {
+                    ikon: Ikon.impor-lanjutan;
+                    tip: @tr("Advanced import…");
+                    aktif: !root.sibuk;
+                    clicked => { root.buka-impor-lanjutan(); }
+                    hover(h) => { root.tampilkan-tip(h, self.tip, self.absolute-position.x, self.absolute-position.y + self.height); }
+                }
+                Pemisah { }
+                TombolIkon {
+                    ikon: Ikon.hapus;
+                    tip: @tr("Remove selected") + "  (Del)";
+                    aktif: !root.sibuk && root.baris-terpilih >= 0;
+                    clicked => { root.hapus-terpilih(); }
+                    hover(h) => { root.tampilkan-tip(h, self.tip, self.absolute-position.x, self.absolute-position.y + self.height); }
+                }
+                TombolIkon {
+                    ikon: Ikon.kosongkan;
+                    tip: @tr("Clear list");
+                    aktif: !root.sibuk && root.jumlah-berkas > 0;
+                    clicked => { root.bersihkan(); }
+                    hover(h) => { root.tampilkan-tip(h, self.tip, self.absolute-position.x, self.absolute-position.y + self.height); }
+                }
+                Pemisah { }
+                TombolIkon {
+                    ikon: Ikon.buka-hasil;
+                    tip: @tr("Open output file");
+                    aktif: root.terpilih-ada-hasil;
+                    clicked => { root.buka-hasil(); }
+                    hover(h) => { root.tampilkan-tip(h, self.tip, self.absolute-position.x, self.absolute-position.y + self.height); }
+                }
+                TombolIkon {
+                    ikon: Ikon.di-folder;
+                    tip: @tr("Show in folder");
+                    aktif: root.baris-terpilih >= 0;
+                    clicked => { root.tampilkan-di-folder(); }
+                    hover(h) => { root.tampilkan-tip(h, self.tip, self.absolute-position.x, self.absolute-position.y + self.height); }
+                }
+                Pemisah { }
+                TombolIkon {
+                    ikon: Ikon.preferensi;
+                    tip: @tr("Preferences…");
+                    clicked => { root.tampil-pref = true; }
+                    hover(h) => { root.tampilkan-tip(h, self.tip, self.absolute-position.x, self.absolute-position.y + self.height); }
+                }
+                Rectangle { horizontal-stretch: 1; }
+                Text {
+                    text: @tr("{} files", root.jumlah-berkas);
+                    vertical-alignment: center;
+                    font-size: 12px;
+                    color: Palette.foreground;
+                    opacity: 0.7;
+                }
+            }
+
+            HorizontalLayout {
+                padding: 6px;
+                padding-top: 0px;
+                padding-bottom: 4px;
+                spacing: 6px;
+
+                // Kiri: tabel + pembatas seret + pratinjau.
+                kiri := VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: 0px;
+                    Rectangle {
+                        vertical-stretch: root.buka-pratinjau ? 1 - root.rasio-pratinjau : 1;
+                        min-height: 100px;
+                        preferred-height: 0px;
+                        TabelBerkas {
+                            width: 100%;
+                            height: 100%;
+                            judul: [@tr("Name"), @tr("Size"), @tr("Resolution"), @tr("Saved"), @tr("Status")];
+                            baris: root.baris;
+                            terpilih <=> root.baris-terpilih;
+                            urutkan(k, naik) => { root.urutkan(k, naik); }
+                            dipilih(i) => {
+                                utama.focus();
+                                root.baris-dipilih(i);
+                            }
+                            klik-ganda(i) => { root.buka-hasil(); }
+                            tip(t, x, y) => { root.tampilkan-tip(t != "", t, x, y); }
+                        }
+                        if root.jumlah-berkas == 0 && !root.sedang-impor: Text {
+                            width: parent.width;
+                            height: parent.height;
+                            text: @tr("Drag images or folders here, or use Add files…");
+                            color: Palette.foreground;
+                            opacity: 0.55;
+                            font-size: 14px;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                            wrap: word-wrap;
+                        }
+                    }
+
+                    // Pembatas: seret untuk mengubah tinggi pratinjau.
+                    Rectangle {
+                        height: root.buka-pratinjau ? 7px : 4px;
+                        Rectangle {
+                            width: 36px;
+                            height: 3px;
+                            border-radius: 1.5px;
+                            background: Palette.border;
+                            visible: root.buka-pratinjau;
+                        }
+                        TouchArea {
+                            enabled: root.buka-pratinjau;
+                            mouse-cursor: MouseCursor.row-resize;
+                            pointer-event(e) => {
+                                if (e.kind == PointerEventKind.down) {
+                                    root.awal-rasio = root.rasio-pratinjau;
+                                }
+                            }
+                            moved => {
+                                if (self.pressed && kiri.height > 0) {
+                                    root.rasio-pratinjau = max(0.15, min(0.75, root.awal-rasio - (self.mouse-y - self.pressed-y) / kiri.height));
+                                }
+                            }
+                        }
+                    }
+
+                    // Pratinjau.
+                    VerticalLayout {
+                        vertical-stretch: root.buka-pratinjau ? root.rasio-pratinjau : 0;
+                        min-height: root.buka-pratinjau ? 150px : 28px;
+                        preferred-height: root.buka-pratinjau ? 0px : 28px;
+                        max-height: root.buka-pratinjau ? 100000px : 28px;
+                        spacing: 3px;
+                        HorizontalLayout {
+                            height: 28px;
+                            spacing: 4px;
+                            Rectangle {
+                                horizontal-stretch: 1;
+                                border-radius: 4px;
+                                background: sentuh-pratinjau.has-hover ? Palette.alternate-background : transparent;
+                                HorizontalLayout {
+                                    padding-left: 4px;
+                                    spacing: 6px;
+                                    VerticalLayout {
+                                        alignment: center;
+                                        Path {
+                                            width: 10px;
+                                            height: 10px;
+                                            viewbox-width: 12;
+                                            viewbox-height: 12;
+                                            commands: root.buka-pratinjau ? "M 2 4 L 6 8 L 10 4" : "M 4 2 L 8 6 L 4 10";
+                                            stroke: Palette.foreground;
+                                            stroke-width: 1.5px;
+                                        }
+                                    }
+                                    Text {
+                                        text: @tr("Preview");
+                                        font-weight: 600;
+                                        font-size: 12px;
+                                        vertical-alignment: center;
+                                        color: Palette.foreground;
+                                        horizontal-stretch: 1;
+                                    }
+                                }
+                                sentuh-pratinjau := TouchArea {
+                                    clicked => { root.buka-pratinjau = !root.buka-pratinjau; }
+                                }
+                            }
+                            if root.buka-pratinjau: ComboBox {
+                                model: [@tr("Side by side"), @tr("Original only"), @tr("Compressed only")];
+                                current-index <=> root.pratinjau-mode;
+                                width: 150px;
+                                height: 28px;
+                            }
+                            if root.buka-pratinjau: Button {
+                                text: @tr("Fit");
+                                height: 28px;
+                                clicked => {
+                                    root.zoom = 0;
+                                    root.geser-x = 0;
+                                    root.geser-y = 0;
+                                }
+                            }
+                            if root.buka-pratinjau: Button {
+                                text: "100%";
+                                height: 28px;
+                                clicked => { root.zoom = 1; }
+                            }
+                            if root.buka-pratinjau: Text {
+                                text: root.zoom <= 0 ? @tr("Fit") : (round(root.zoom * 100) + "%");
+                                vertical-alignment: center;
+                                horizontal-alignment: right;
+                                width: 44px;
+                                font-size: 12px;
+                                color: Palette.foreground;
+                            }
+                        }
+                        if root.buka-pratinjau: Rectangle {
+                            vertical-stretch: 1;
+                            HorizontalLayout {
+                                width: parent.width;
+                                height: parent.height;
+                                spacing: 6px;
+                                visible: root.pratinjau-ada;
+                                if root.pratinjau-mode != 2: VerticalLayout {
+                                    spacing: 2px;
+                                    horizontal-stretch: 1;
+                                    min-width: 0px;
+                                    preferred-width: 100px;
+                                    Penampil {
+                                        gambar: root.pratinjau-asli;
+                                        lebar-asli: root.pratinjau-lebar;
+                                        tinggi-asli: root.pratinjau-tinggi;
+                                        zoom: root.zoom;
+                                        geser-x <=> root.geser-x;
+                                        geser-y <=> root.geser-y;
+                                        roda(d, s) => { root.zoom-roda(d, s); }
+                                    }
+                                    Text {
+                                        text: root.pratinjau-info-asli;
+                                        font-size: 12px;
+                                        color: Palette.foreground;
+                                        overflow: elide;
+                                        min-width: 0px;
+                                        height: 16px;
+                                    }
+                                }
+                                if root.pratinjau-mode != 1: VerticalLayout {
+                                    spacing: 2px;
+                                    horizontal-stretch: 1;
+                                    min-width: 0px;
+                                    preferred-width: 100px;
+                                    Penampil {
+                                        gambar: root.pratinjau-hasil;
+                                        lebar-asli: root.pratinjau-lebar;
+                                        tinggi-asli: root.pratinjau-tinggi;
+                                        zoom: root.zoom;
+                                        geser-x <=> root.geser-x;
+                                        geser-y <=> root.geser-y;
+                                        roda(d, s) => { root.zoom-roda(d, s); }
+                                        if root.pratinjau-sibuk: Spinner {
+                                            indeterminate: true;
+                                            width: 32px;
+                                            height: 32px;
+                                            x: (parent.width - self.width) / 2;
+                                            y: (parent.height - self.height) / 2;
+                                        }
+                                    }
+                                    info-hasil := Text {
+                                        text: root.pratinjau-info-hasil;
+                                        font-size: 12px;
+                                        color: root.pratinjau-dilewati ? #c27c00 : Palette.foreground;
+                                        overflow: elide;
+                                        min-width: 0px;
+                                        height: 16px;
+                                        TouchArea {
+                                            changed has-hover => {
+                                                root.tampilkan-tip(self.has-hover, root.pratinjau-info-hasil, info-hasil.absolute-position.x, info-hasil.absolute-position.y - 26px);
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            if !root.pratinjau-ada: Text {
+                                width: parent.width;
+                                height: parent.height;
+                                text: root.pratinjau-pesan;
+                                color: Palette.foreground;
+                                opacity: 0.55;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+                }
+
+                // Kanan: opsi dalam tab.
+                PanelOpsi {
+                    width: 340px;
+                    opsi <=> root.opsi;
+                    current-index <=> root.panel.tab;
+                    terkunci: root.sedang-kompres;
+                    pilih-folder-keluaran => { root.pilih-folder-keluaran(); }
+                }
+            }
+
+            // Bilah status satu baris.
+            Rectangle {
+                height: 1px;
+                background: Palette.border;
+            }
+            HorizontalLayout {
+                height: 36px;
+                padding-left: 8px;
+                padding-right: 6px;
+                padding-top: 3px;
+                padding-bottom: 3px;
+                spacing: 8px;
+                Text {
+                    text: root.teks-status;
+                    overflow: elide;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                    min-width: 0px;
+                    color: Palette.foreground;
+                }
+                if root.sedang-kompres || root.sedang-impor: VerticalLayout {
+                    alignment: center;
+                    ProgressIndicator {
+                        width: 140px;
+                        height: 6px;
+                        progress: root.kemajuan;
+                        indeterminate: root.sedang-impor && !root.sedang-kompres;
+                    }
+                }
+                Text {
+                    text: root.teks-kemajuan;
+                    vertical-alignment: center;
+                    color: Palette.foreground;
+                }
+                Text {
+                    text: root.teks-waktu;
+                    vertical-alignment: center;
+                    color: Palette.foreground;
+                }
+                Text {
+                    text: @tr("When finished:");
+                    vertical-alignment: center;
+                    color: Palette.foreground;
+                }
+                ComboBox {
+                    width: 160px;
+                    model: [@tr("Do nothing"), @tr("Open output folder"), @tr("Close Imagres"), @tr("Sleep"), @tr("Shut down")];
+                    current-index <=> root.aksi-selesai;
+                }
+                if root.ada-gagal && !root.sedang-kompres: Button {
+                    text: @tr("Retry failed");
+                    enabled: !root.sibuk;
+                    clicked => { root.kompres-gagal(); }
+                }
+                if !root.sedang-kompres: Button {
+                    text: @tr("Compress");
+                    primary: true;
+                    min-width: 96px;
+                    enabled: !root.sibuk && root.jumlah-berkas > 0;
+                    clicked => { root.kompres(); }
+                }
+                if root.sedang-kompres: Button {
+                    text: root.sedang-batal ? @tr("Cancelling…") : @tr("Cancel");
+                    min-width: 96px;
+                    enabled: !root.sedang-batal;
+                    clicked => { root.batal(); }
+                }
+            }
+        }
+    }
+
+    // Tooltip (tombol ikon, status baris, keterangan pratinjau).
+    if root.tip-teks != "" && !root.ada-dialog: Rectangle {
+        x: max(4px, min(root.tip-x, root.width - self.width - 4px));
+        y: root.tip-y + 4px;
+        width: min(472px, teks-tip.min-width + 12px);
+        height: teks-tip.preferred-height + 8px;
+        background: Palette.background;
+        border-width: 1px;
+        border-color: Palette.border;
+        border-radius: 3px;
+        drop-shadow-blur: 6px;
+        drop-shadow-color: #00000030;
+        teks-tip := Text {
+            x: 6px;
+            y: 4px;
+            width: parent.width - 12px;
+            text: root.tip-teks;
+            wrap: word-wrap;
+            font-size: 12px;
+            color: Palette.foreground;
+        }
+    }
+
+    // Lapisan seret-lepas.
+    if root.seret-aktif && !root.ada-dialog: Rectangle {
+        background: Palette.accent-background.transparentize(0.85);
+        border-width: 3px;
+        border-color: Palette.accent-background;
+        border-radius: 8px;
+        Text {
+            text: @tr("Drop images or folders to add them");
+            width: parent.width;
+            height: parent.height;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            font-size: 20px;
+            font-weight: 600;
+            color: Palette.foreground;
+        }
+    }
+
+    // ---------------- dialog ----------------
+
+    if root.tampil-impor: Lapisan {
+        judul: @tr("Advanced import");
+        lebar-kartu: 540px;
+        Bidang {
+            label: @tr("Folder");
+            lebar-label: 130px;
+            LineEdit {
+                text <=> root.impor.folder;
+                horizontal-stretch: 1;
+            }
+            Button {
+                text: @tr("Browse…");
+                clicked => { root.impor-pilih-folder(); }
+            }
+        }
+        CheckBox {
+            text: @tr("Include subfolders");
+            checked <=> root.impor.subfolder;
+        }
+        CheckBox {
+            text: @tr("Skip files by size");
+            checked <=> root.impor.filter-ukuran;
+        }
+        if root.impor.filter-ukuran: HorizontalLayout {
+            spacing: 6px;
+            padding-left: 28px;
+            ComboBox {
+                model: [@tr("Larger than"), @tr("Equal to"), @tr("Smaller than")];
+                current-index <=> root.impor.kondisi;
+                width: 150px;
+            }
+            SpinBox {
+                minimum: 0;
+                maximum: 2000000000;
+                value <=> root.impor.nilai;
+                horizontal-stretch: 1;
+            }
+            ComboBox {
+                model: [@tr("bytes"), "KB", "MB"];
+                current-index <=> root.impor.satuan;
+                width: 90px;
+            }
+        }
+        Bidang {
+            label: @tr("File name (regex)");
+            lebar-label: 130px;
+            LineEdit {
+                text <=> root.impor.regex;
+                placeholder-text: @tr("e.g. ^IMG_.*\\.jpe?g$");
+            }
+        }
+        if root.cek-regex(root.impor.regex) != "": Text {
+            text: root.cek-regex(root.impor.regex);
+            color: #d13438;
+            wrap: word-wrap;
+        }
+        HorizontalLayout {
+            alignment: end;
+            spacing: 8px;
+            Button {
+                text: @tr("Cancel");
+                clicked => { root.tampil-impor = false; }
+            }
+            Button {
+                text: @tr("Import");
+                primary: true;
+                enabled: root.impor.folder != "" && root.cek-regex(root.impor.regex) == "";
+                clicked => { root.impor-jalankan(); }
+            }
+        }
+    }
+
+    if root.tampil-pref: Lapisan {
+        judul: @tr("Preferences");
+        lebar-kartu: 520px;
+        Bidang {
+            label: @tr("Language");
+            lebar-label: 150px;
+            ComboBox {
+                model: [@tr("System default"), "English", "Bahasa Indonesia"];
+                current-index <=> root.pref.bahasa;
+            }
+        }
+        Bidang {
+            label: @tr("Theme");
+            lebar-label: 150px;
+            ComboBox {
+                model: [@tr("System default"), @tr("Light"), @tr("Dark")];
+                current-index <=> root.pref.tema;
+            }
+        }
+        Bidang {
+            label: @tr("Threads");
+            lebar-label: 150px;
+            SpinBox {
+                minimum: 1;
+                maximum: root.cpu-maks;
+                value <=> root.pref.thread;
+            }
+        }
+        CheckBox {
+            text: @tr("Include subfolders when adding a folder");
+            checked <=> root.pref.impor-subfolder;
+        }
+        CheckBox {
+            text: @tr("Check for updates at startup");
+            checked <=> root.pref.cek-pembaruan;
+        }
+        CheckBox {
+            text: @tr("Include pre-releases");
+            checked <=> root.pref.prarilis;
+        }
+        CheckBox {
+            text: @tr("Ask before closing while compressing");
+            checked <=> root.pref.tanya-tutup;
+        }
+        CheckBox {
+            text: @tr("Remember window size");
+            checked <=> root.pref.ingat-jendela;
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            Button {
+                text: @tr("Reset all settings…");
+                clicked => { root.reset-pengaturan(); }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            Button {
+                text: @tr("Close");
+                primary: true;
+                clicked => { root.tampil-pref = false; }
+            }
+        }
+    }
+
+    if root.tampil-tentang: Lapisan {
+        judul: "Imagres " + root.versi;
+        lebar-kartu: 500px;
+        Text {
+            text: @tr("A fast, private image compressor for Windows. Everything runs on your computer; no data is collected or sent.");
+            wrap: word-wrap;
+            color: Palette.foreground;
+        }
+        Text {
+            text: @tr("Based on Caesium Image Compressor by Matteo Paonessa.");
+            wrap: word-wrap;
+            color: Palette.foreground;
+        }
+        Text {
+            text: @tr("Compression engine: libcaesium (Apache-2.0).");
+            wrap: word-wrap;
+            color: Palette.foreground;
+        }
+        Text {
+            text: @tr("License: GNU General Public License v3.0 only (GPL-3.0-only).");
+            wrap: word-wrap;
+            color: Palette.foreground;
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            Button {
+                text: "github.com/Cyserrex/Imagres";
+                clicked => { root.buka-tautan("https://github.com/Cyserrex/Imagres"); }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            Button {
+                text: @tr("Close");
+                primary: true;
+                clicked => { root.tampil-tentang = false; }
+            }
+        }
+    }
+
+    if root.tampil-pembaruan: Lapisan {
+        judul: @tr("Update available");
+        lebar-kartu: 560px;
+        Text {
+            text: @tr("Imagres {} is available. You are using {}.", root.pembaruan-versi, root.versi);
+            wrap: word-wrap;
+            color: Palette.foreground;
+        }
+        Text {
+            text: root.pembaruan-judul + (root.pembaruan-prarilis ? "  (" + @tr("pre-release") + ")" : "");
+            font-weight: 600;
+            wrap: word-wrap;
+            color: Palette.foreground;
+        }
+        TextEdit {
+            text: root.pembaruan-catatan;
+            read-only: true;
+            wrap: word-wrap;
+            height: 220px;
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            visible: root.pembaruan-sibuk || root.pembaruan-pesan != "";
+            if root.pembaruan-sibuk: Spinner {
+                indeterminate: true;
+                width: 20px;
+                height: 20px;
+            }
+            Text {
+                text: root.pembaruan-pesan;
+                vertical-alignment: center;
+                wrap: word-wrap;
+                color: Palette.foreground;
+                horizontal-stretch: 1;
+            }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            Button {
+                text: @tr("Release page");
+                clicked => { root.pembaruan-halaman(); }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            Button {
+                text: @tr("Later");
+                enabled: !root.pembaruan-sibuk;
+                clicked => { root.tampil-pembaruan = false; }
+            }
+            Button {
+                text: @tr("Download and install");
+                primary: true;
+                enabled: !root.pembaruan-sibuk;
+                clicked => { root.pembaruan-pasang(); }
+            }
+        }
+    }
+
+    if root.tampil-hitung-mundur: Lapisan {
+        judul: root.hitung-judul;
+        lebar-kartu: 440px;
+        Text {
+            text: root.hitung-teks;
+            wrap: word-wrap;
+            color: Palette.foreground;
+        }
+        ProgressIndicator {
+            height: 6px;
+            progress: root.hitung-kemajuan;
+        }
+        HorizontalLayout {
+            alignment: end;
+            Button {
+                text: @tr("Cancel");
+                primary: true;
+                clicked => { root.hitung-batal(); }
+            }
+        }
+    }
+
+    if root.dialog-jenis != 0: Lapisan {
+        judul: root.dialog-judul;
+        lebar-kartu: 480px;
+        Text {
+            text: root.dialog-pesan;
+            wrap: word-wrap;
+            color: Palette.foreground;
+        }
+        HorizontalLayout {
+            alignment: end;
+            spacing: 8px;
+            if root.dialog-jenis == 1: Button {
+                text: root.dialog-tidak;
+                clicked => { root.dialog-jawab(false); }
+            }
+            Button {
+                text: root.dialog-ya;
+                primary: true;
+                clicked => { root.dialog-jawab(true); }
+            }
+        }
+    }
+}
