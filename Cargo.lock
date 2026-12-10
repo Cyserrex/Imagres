@@ -2568,7 +2568,7 @@ checksum = "65b27460c2c92b037f3f94c538ed9a3342f3fdf923606781629ccb35f82d042a"
 
 [[package]]
 name = "imagres_app"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "image",
  "imagres_inti",
@@ -2588,7 +2588,7 @@ dependencies = [
 
 [[package]]
 name = "imagres_cli"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "assert_cmd",
  "clap",
@@ -2604,7 +2604,7 @@ dependencies = [
 
 [[package]]
 name = "imagres_inti"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "image",
  "kamadak-exif",
@@ -2619,7 +2619,7 @@ dependencies = [
 
 [[package]]
 name = "imagres_pembaruan"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "serde",
  "serde_json",
