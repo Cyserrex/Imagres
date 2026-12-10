@@ -3,6 +3,8 @@ name: Rust
 # Uji di setiap push/PR. Release diterbitkan otomatis saat push ke main bila:
 #   - versi workspace (Cargo.toml [workspace.package] version) belum punya tag v<versi>, dan
 #   - workspace sudah punya minimal satu target binary (exe) untuk dilampirkan.
+# Bila bin "Imagres" (GUI) ada, installer Imagres-<versi>-Setup.exe (installer/imagres.iss)
+# ikut dibuat dan dilampirkan; SHA256SUMS.txt mencakup semua aset termasuk installer.
 # Jadi cara merilis = naikkan versi di Cargo.toml lalu push ke main.
 on:
   push:
@@ -67,26 +69,58 @@ jobs:
           elseif ($bin.Count -eq 0) { Write-Output "::notice::Versi $versi belum dirilis karena workspace belum punya target binary (exe)." }
           else { $terbit = $true; "Akan merilis $tag dengan: $($bin -join ', ')" }
 
+          # Installer hanya dibuat bila GUI (bin "Imagres") ada; tanpa GUI, exe tetap dirilis.
+          $installer = $terbit -and ($bin -ccontains 'Imagres')
+          if ($terbit -and -not $installer) { Write-Output "::notice::Belum ada bin 'Imagres' (GUI): rilis tanpa installer." }
+
           "versi=$versi" | Out-File $env:GITHUB_OUTPUT -Encoding utf8 -Append
           "tag=$tag" | Out-File $env:GITHUB_OUTPUT -Encoding utf8 -Append
           "bin=$($bin -join ' ')" | Out-File $env:GITHUB_OUTPUT -Encoding utf8 -Append
           "terbit=$($terbit.ToString().ToLower())" | Out-File $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          "installer=$($installer.ToString().ToLower())" | Out-File $env:GITHUB_OUTPUT -Encoding utf8 -Append
 
       - name: Build release
         if: steps.rilis.outputs.terbit == 'true'
         run: cargo build --workspace --release --locked
 
+      - name: Pasang Inno Setup
+        if: steps.rilis.outputs.installer == 'true'
+        shell: pwsh
+        run: choco install innosetup -y --no-progress
+
       - name: Kumpulkan aset
         if: steps.rilis.outputs.terbit == 'true'
         shell: pwsh
         run: |
+          $ErrorActionPreference = 'Stop'
           New-Item -ItemType Directory -Force dist | Out-Null
           foreach ($b in '${{ steps.rilis.outputs.bin }}'.Split(' ', [StringSplitOptions]::RemoveEmptyEntries)) {
             Copy-Item "target\release\$b.exe" dist\
           }
-          Get-ChildItem dist -File | ForEach-Object {
+
+          if ('${{ steps.rilis.outputs.installer }}' -eq 'true') {
+            # Nama keluaran Imagres-<versi>-Setup.exe dipakai pembaru (crates/pembaruan).
+            $iscc = @(
+              "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+              "$env:ProgramFiles\Inno Setup 6\ISCC.exe"
+            ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+            if (-not $iscc) { throw 'ISCC.exe tidak ditemukan setelah memasang Inno Setup.' }
+            $sumber = (Resolve-Path target\release).Path
+            $keluaran = (Resolve-Path dist).Path
+            & $iscc /Q "/DVersi=${{ steps.rilis.outputs.versi }}" "/DSumber=$sumber" "/DKeluaran=$keluaran" installer\imagres.iss
+            if ($LASTEXITCODE -ne 0) { throw "ISCC gagal (kode $LASTEXITCODE)." }
+            $setup = "dist\Imagres-${{ steps.rilis.outputs.versi }}-Setup.exe"
+            if (-not (Test-Path $setup)) { throw "$setup tidak terbentuk." }
+          }
+
+          # Kumpulkan daftar dulu supaya SHA256SUMS.txt tidak ikut menghitung dirinya sendiri.
+          # Checksum mencakup Setup.exe: pembaru menolak installer tanpa checksum.
+          $berkas = @(Get-ChildItem dist -File | Where-Object Name -ne 'SHA256SUMS.txt' | Sort-Object Name)
+          $baris = $berkas | ForEach-Object {
             "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)"
-          } | Out-File dist\SHA256SUMS.txt -Encoding ascii
+          }
+          $baris | Out-File dist\SHA256SUMS.txt -Encoding ascii
+          Get-Content dist\SHA256SUMS.txt
           Get-ChildItem dist
 
       - name: Terbitkan GitHub Release
