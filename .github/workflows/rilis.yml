@@ -25,6 +25,10 @@ concurrency:
 jobs:
   uji-dan-rilis:
     runs-on: windows-latest
+    env:
+      # libdeflate-sys (lewat libcaesium) memakai <stdatomic.h>; MSVC terbaru menolaknya
+      # tanpa mode C11 ("C atomics require C11 or later"). Hanya untuk kode C, target MSVC.
+      CFLAGS_x86_64_pc_windows_msvc: /std:c11
     steps:
       - name: Checkout
         uses: actions/checkout@v4
