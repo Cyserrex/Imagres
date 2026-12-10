@@ -77,6 +77,18 @@ The first build compiles libcaesium and its C dependencies and takes a few minut
 The tests write real images into temporary folders. They never use the Recycle Bin: the
 "move original to Recycle Bin" path is not covered by automated tests.
 
+### Releases
+
+The [Rust workflow](.github/workflows/rilis.yml) runs the tests on every push and pull request
+(Windows, MSVC toolchain). On a push to `main` it also publishes a GitHub Release when:
+
+- the version in `Cargo.toml` (`[workspace.package] version`) has no `v<version>` tag yet, and
+- the workspace contains at least one binary target to attach.
+
+To release, bump the version in `Cargo.toml` and push to `main`. The release contains every
+`.exe` built from the workspace plus `SHA256SUMS.txt`; 0.x versions are marked as pre-release.
+Until the first binary exists (phase 2), the workflow only runs the tests.
+
 ## Behavior notes
 
 Imagres follows Caesium 2.8.5 closely. Intentional differences:

@@ -1,0 +1,100 @@
+name: Rust
+
+# Uji di setiap push/PR. Release diterbitkan otomatis saat push ke main bila:
+#   - versi workspace (Cargo.toml [workspace.package] version) belum punya tag v<versi>, dan
+#   - workspace sudah punya minimal satu target binary (exe) untuk dilampirkan.
+# Jadi cara merilis = naikkan versi di Cargo.toml lalu push ke main.
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'README.md'
+      - 'LICENSE'
+      - '.github/ISSUE_TEMPLATE/**'
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: rust-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  uji-dan-rilis:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Pasang Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Pasang NASM (SIMD mozjpeg)
+        shell: pwsh
+        run: |
+          choco install nasm -y --no-progress
+          "C:\Program Files\NASM" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      - name: Uji
+        run: cargo test --workspace --locked
+
+      - name: Tentukan rilis
+        id: rilis
+        shell: pwsh
+        run: |
+          $meta = cargo metadata --no-deps --format-version 1 | ConvertFrom-Json
+          $versi = ($meta.packages | Select-Object -First 1).version
+          $bin = @($meta.packages.targets | Where-Object { $_.kind -contains 'bin' } | ForEach-Object { $_.name })
+          $tag = "v$versi"
+          $adaTag = [bool](git tag --list $tag)
+          $pushMain = ('${{ github.event_name }}' -eq 'push') -and ('${{ github.ref }}' -eq 'refs/heads/main')
+
+          $terbit = $false
+          if (-not $pushMain) { "Bukan push ke main: tidak merilis." }
+          elseif ($adaTag) { "Tag $tag sudah ada: naikkan versi di Cargo.toml untuk merilis." }
+          elseif ($bin.Count -eq 0) { Write-Output "::notice::Versi $versi belum dirilis karena workspace belum punya target binary (exe)." }
+          else { $terbit = $true; "Akan merilis $tag dengan: $($bin -join ', ')" }
+
+          "versi=$versi" | Out-File $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          "tag=$tag" | Out-File $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          "bin=$($bin -join ' ')" | Out-File $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          "terbit=$($terbit.ToString().ToLower())" | Out-File $env:GITHUB_OUTPUT -Encoding utf8 -Append
+
+      - name: Build release
+        if: steps.rilis.outputs.terbit == 'true'
+        run: cargo build --workspace --release --locked
+
+      - name: Kumpulkan aset
+        if: steps.rilis.outputs.terbit == 'true'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          foreach ($b in '${{ steps.rilis.outputs.bin }}'.Split(' ', [StringSplitOptions]::RemoveEmptyEntries)) {
+            Copy-Item "target\release\$b.exe" dist\
+          }
+          Get-ChildItem dist -File | ForEach-Object {
+            "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)"
+          } | Out-File dist\SHA256SUMS.txt -Encoding ascii
+          Get-ChildItem dist
+
+      - name: Terbitkan GitHub Release
+        if: steps.rilis.outputs.terbit == 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $versi = '${{ steps.rilis.outputs.versi }}'
+          $tag = '${{ steps.rilis.outputs.tag }}'
+          $aset = @(Get-ChildItem dist -File | ForEach-Object { $_.FullName })
+          $argumen = @('release', 'create', $tag) + $aset + @('--target', '${{ github.sha }}', '--title', "Imagres $versi", '--generate-notes')
+          # Versi 0.x = belum stabil: tandai pre-release.
+          if ($versi.StartsWith('0.')) { $argumen += '--prerelease' }
+          gh @argumen
