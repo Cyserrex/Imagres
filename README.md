@@ -5,7 +5,7 @@ optionally, resolution) while keeping the visual quality of your pictures. It sh
 app (`Imagres.exe`) and a command-line tool (`imagres-cli.exe`), both built on the same engine.
 
 > [!NOTE]
-> Imagres is young: 0.x releases are published as pre-releases. Please report problems in
+> Imagres is young (0.x versions). Please report problems in
 > [Issues](https://github.com/Cyserrex/Imagres/issues).
 
 ## Download
@@ -131,7 +131,8 @@ never trigger sleep or shutdown (those paths are tested with a mock).
 The [Rust workflow](.github/workflows/rilis.yml) runs the tests on every push and pull request
 (Windows, MSVC toolchain). On a push to `main` it publishes a GitHub Release `v<version>` when the
 version in `Cargo.toml` (`[workspace.package] version`) has no tag yet. **To release, bump the
-version in `Cargo.toml` and push to `main`.** 0.x versions are marked as pre-release.
+version in `Cargo.toml` and push to `main`.** The release is marked as Latest; a version with a
+pre-release label (e.g. `0.2.0-beta.1`) is published as a pre-release instead.
 
 The release contains `Imagres.exe`, `imagres-cli.exe`, the installer `Imagres-<version>-Setup.exe`
 built with [Inno Setup 6](https://jrsoftware.org/isinfo.php) from

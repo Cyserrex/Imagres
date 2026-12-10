@@ -133,6 +133,7 @@ jobs:
           $tag = '${{ steps.rilis.outputs.tag }}'
           $aset = @(Get-ChildItem dist -File | ForEach-Object { $_.FullName })
           $argumen = @('release', 'create', $tag) + $aset + @('--target', '${{ github.sha }}', '--title', "Imagres $versi", '--generate-notes')
-          # Versi 0.x = belum stabil: tandai pre-release.
-          if ($versi.StartsWith('0.')) { $argumen += '--prerelease' }
+          # Rilis biasa + Latest (tampil di sidebar GitHub). Pre-release hanya untuk versi
+          # berlabel pre-release semver, mis. 0.2.0-beta.1.
+          if ($versi -match '-') { $argumen += '--prerelease' } else { $argumen += '--latest' }
           gh @argumen
