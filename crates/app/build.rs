@@ -43,7 +43,8 @@ fn pasang_sumber_daya(ico: &Path) {
     res.set_icon(&ico.to_string_lossy());
     res.set("ProductName", "Imagres");
     res.set("FileDescription", "Imagres image compressor");
-    res.set("LegalCopyright", "GPL-3.0-only");
+    res.set("CompanyName", "Cyserrex");
+    res.set("LegalCopyright", "Copyright (C) 2026 Cyserrex. GPL-3.0-only");
     if let Err(e) = res.compile() {
         println!("cargo:warning=ikon exe tidak terpasang: {e}");
     }

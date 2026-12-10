@@ -617,3 +617,18 @@ msgstr "tidak ada di daftar"
 
 msgid "not used for this output format"
 msgstr "tidak dipakai untuk format keluaran ini"
+
+msgid "Best quality"
+msgstr "Kualitas terbaik"
+
+msgid "High quality"
+msgstr "Kualitas tinggi"
+
+msgid "Small size"
+msgstr "Ukuran kecil"
+
+msgid "Smallest size"
+msgstr "Ukuran terkecil"
+
+msgid "Custom"
+msgstr "Kustom"
