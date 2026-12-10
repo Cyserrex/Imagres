@@ -1,0 +1,111 @@
+[
+  {
+    "url": "https://api.github.com/repos/Cyserrex/Imagres/releases/1009",
+    "html_url": "https://github.com/Cyserrex/Imagres/releases/tag/v9.0.0",
+    "id": 1009,
+    "tag_name": "v9.0.0",
+    "name": "Draft that must be skipped",
+    "draft": true,
+    "prerelease": false,
+    "body": "draft",
+    "assets": []
+  },
+  {
+    "url": "https://api.github.com/repos/Cyserrex/Imagres/releases/1005",
+    "html_url": "https://github.com/Cyserrex/Imagres/releases/tag/nightly",
+    "id": 1005,
+    "tag_name": "nightly",
+    "name": "Nightly",
+    "draft": false,
+    "prerelease": true,
+    "body": null,
+    "assets": []
+  },
+  {
+    "url": "https://api.github.com/repos/Cyserrex/Imagres/releases/1004",
+    "html_url": "https://github.com/Cyserrex/Imagres/releases/tag/v0.9.0",
+    "id": 1004,
+    "tag_name": "v0.9.0",
+    "target_commitish": "main",
+    "name": "Imagres 0.9.0",
+    "draft": false,
+    "prerelease": true,
+    "created_at": "2026-11-01T00:00:00Z",
+    "published_at": "2026-11-01T00:00:00Z",
+    "body": "Older pre-release",
+    "assets": [
+      {
+        "id": 41,
+        "name": "Imagres-0.9.0-Setup.exe",
+        "content_type": "application/x-msdownload",
+        "size": 8000000,
+        "browser_download_url": "https://github.com/Cyserrex/Imagres/releases/download/v0.9.0/Imagres-0.9.0-Setup.exe"
+      }
+    ]
+  },
+  {
+    "url": "https://api.github.com/repos/Cyserrex/Imagres/releases/1006",
+    "html_url": "https://github.com/Cyserrex/Imagres/releases/tag/v0.10.0",
+    "id": 1006,
+    "tag_name": "v0.10.0",
+    "target_commitish": "main",
+    "name": "Imagres 0.10.0",
+    "draft": false,
+    "prerelease": true,
+    "created_at": "2026-12-01T00:00:00Z",
+    "published_at": "2026-12-01T00:00:00Z",
+    "body": "## What's Changed\n* Faster batch compression",
+    "assets": [
+      {
+        "id": 61,
+        "name": "Imagres.exe",
+        "content_type": "application/x-msdownload",
+        "size": 12000000,
+        "browser_download_url": "https://github.com/Cyserrex/Imagres/releases/download/v0.10.0/Imagres.exe"
+      },
+      {
+        "id": 62,
+        "name": "Imagres-0.10.0-Setup.exe",
+        "content_type": "application/x-msdownload",
+        "size": 9000000,
+        "browser_download_url": "https://github.com/Cyserrex/Imagres/releases/download/v0.10.0/Imagres-0.10.0-Setup.exe"
+      },
+      {
+        "id": 63,
+        "name": "SHA256SUMS.txt",
+        "content_type": "text/plain",
+        "size": 300,
+        "browser_download_url": "https://github.com/Cyserrex/Imagres/releases/download/v0.10.0/SHA256SUMS.txt"
+      }
+    ]
+  },
+  {
+    "url": "https://api.github.com/repos/Cyserrex/Imagres/releases/1003",
+    "html_url": "https://github.com/Cyserrex/Imagres/releases/tag/v0.3.0",
+    "id": 1003,
+    "tag_name": "v0.3.0",
+    "name": "",
+    "draft": false,
+    "prerelease": false,
+    "body": "Stable without installer",
+    "assets": [
+      {
+        "id": 31,
+        "name": "imagres-cli.exe",
+        "size": 5000000,
+        "browser_download_url": "https://github.com/Cyserrex/Imagres/releases/download/v0.3.0/imagres-cli.exe"
+      }
+    ]
+  },
+  {
+    "url": "https://api.github.com/repos/Cyserrex/Imagres/releases/1001",
+    "html_url": "https://github.com/Cyserrex/Imagres/releases/tag/v0.1.0",
+    "id": 1001,
+    "tag_name": "v0.1.0",
+    "name": "Imagres 0.1.0",
+    "draft": false,
+    "prerelease": true,
+    "body": "First",
+    "assets": []
+  }
+]
