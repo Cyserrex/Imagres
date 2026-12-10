@@ -611,3 +611,9 @@ msgstr "Dilewati"
 
 msgid "Error"
 msgstr "Galat"
+
+msgid "not in the list"
+msgstr "tidak ada di daftar"
+
+msgid "not used for this output format"
+msgstr "tidak dipakai untuk format keluaran ini"

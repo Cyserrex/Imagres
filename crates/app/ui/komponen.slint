@@ -75,18 +75,34 @@ export component Pemisah inherits Rectangle {
 // Grup berbingkai tipis dengan judul kecil.
 export component Bingkai inherits Rectangle {
     in property <string> judul;
+    // false = grup tidak relevan (diredupkan); kontrol di dalamnya dinonaktifkan
+    // oleh pemakai lewat `enabled`/`aktif` masing-masing.
+    in property <bool> aktif: true;
+    in property <string> catatan;
     border-width: 1px;
+    opacity: root.aktif ? 1 : 0.55;
     border-color: Palette.border;
     border-radius: 4px;
     VerticalLayout {
         padding: 6px;
         padding-top: 3px;
         spacing: 3px;
-        Text {
-            text: root.judul;
-            font-weight: 600;
-            font-size: 12px;
-            color: Palette.foreground;
+        HorizontalLayout {
+            spacing: 6px;
+            Text {
+                text: root.judul;
+                font-weight: 600;
+                font-size: 12px;
+                color: Palette.foreground;
+            }
+            Text {
+                text: root.aktif ? "" : root.catatan;
+                font-size: 11px;
+                color: Palette.foreground;
+                opacity: 0.7;
+                horizontal-stretch: 1;
+                overflow: elide;
+            }
         }
         @children
     }

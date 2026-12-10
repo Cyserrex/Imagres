@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use imagres_inti::{akar_bersama, baca_ukuran, cek_regex, kompres_banyak, pindai, HasilBatch, Opsi, OpsiImpor, Status};
+use imagres_inti::{akar_bersama, baca_ukuran, cek_regex, deteksi_format, kompres_banyak, pindai, HasilBatch, Opsi, OpsiImpor, Status};
 use slint::winit_030::{winit, EventResult, WinitWindowAccessor};
 use slint::{
     CloseRequestResponse, ComponentHandle, Image, Model, ModelRc, SharedPixelBuffer, SharedString,
@@ -409,7 +409,19 @@ impl Aplikasi {
         self.segarkan_info_pratinjau();
     }
 
+    /// Aktifkan grup opsi JPEG/PNG/WebP/TIFF yang relevan untuk isi daftar.
+    fn segarkan_format_aktif(&self) {
+        let keluaran = self.pengaturan.borrow().opsi.format;
+        let [jpeg, png, webp, tiff] = self.daftar.borrow().format_relevan(keluaran);
+        let ui = self.ui();
+        ui.set_ada_jpeg(jpeg);
+        ui.set_ada_png(png);
+        ui.set_ada_webp(webp);
+        ui.set_ada_tiff(tiff);
+    }
+
     fn segarkan_status_umum(&self) {
+        self.segarkan_format_aktif();
         let ui = self.ui();
         if self.batch.borrow().is_some() || self.impor_aktif.get() > 0 {
             return;
@@ -551,7 +563,8 @@ impl Aplikasi {
                         for jalur in v {
                             let ukuran = std::fs::metadata(&jalur).map(|m| m.len()).unwrap_or(0);
                             let dimensi = baca_ukuran(&jalur).ok().map(|u| u.tampak());
-                            baru.push(BerkasBaru { jalur, akar: akar.clone(), ukuran, dimensi });
+                            let format = deteksi_format(&jalur).ok();
+                            baru.push(BerkasBaru { jalur, akar: akar.clone(), ukuran, dimensi, format });
                         }
                     }
                     Err(e) => galat.push(e.0),
@@ -753,6 +766,7 @@ impl Aplikasi {
         p.opsi = opsi;
         p.ingatan = ingatan;
         drop(p);
+        self.segarkan_format_aktif();
         self.jadwalkan_simpan();
         self.jadwalkan_pratinjau(Duration::from_millis(300));
     }

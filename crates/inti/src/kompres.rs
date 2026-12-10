@@ -252,7 +252,7 @@ fn sama_jalur(a: &Path, b: &Path) -> bool {
 }
 
 /// Format dari isi berkas (bukan ekstensi).
-pub(crate) fn deteksi_format(jalur: &Path) -> Result<FormatKeluaran, Galat> {
+pub fn deteksi_format(jalur: &Path) -> Result<FormatKeluaran, Galat> {
     let reader = ImageReader::open(jalur)
         .and_then(|r| r.with_guessed_format())
         .map_err(|e| galat_io("Cannot read file", jalur, e))?;

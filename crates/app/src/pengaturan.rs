@@ -130,7 +130,7 @@ pub struct ImporTersimpan {
     pub filter: FilterImpor,
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Pengaturan {
     pub opsi: Opsi,
@@ -142,6 +142,34 @@ pub struct Pengaturan {
     pub panel: PanelTerbuka,
     pub aksi_selesai: AksiSelesai,
     pub konfirmasi: KonfirmasiDisetujui,
+}
+
+/// Opsi bawaan aplikasi GUI: hasil di samping berkas asli dengan akhiran
+/// `_compressed` (aman, tidak menimpa asli). Sengaja tidak mengubah
+/// `Opsi::default()` di inti, karena CLI juga memakainya.
+pub fn opsi_bawaan() -> Opsi {
+    Opsi {
+        folder_sama_dengan_masukan: true,
+        akhiran: "_compressed".to_owned(),
+        pertahankan_struktur: true,
+        ..Opsi::default()
+    }
+}
+
+impl Default for Pengaturan {
+    fn default() -> Self {
+        Self {
+            opsi: opsi_bawaan(),
+            ingatan: Ingatan::default(),
+            pref: Preferensi::default(),
+            folder_terakhir: FolderTerakhir::default(),
+            impor: ImporTersimpan::default(),
+            jendela: None,
+            panel: PanelTerbuka::default(),
+            aksi_selesai: AksiSelesai::default(),
+            konfirmasi: KonfirmasiDisetujui::default(),
+        }
+    }
 }
 
 impl Pengaturan {
@@ -265,6 +293,29 @@ fn sisipkan(dasar: &mut Value, masuk: &Value, jalur: &mut Vec<String>, sah: &dyn
 mod uji {
     use super::*;
     use imagres_inti::{FormatKeluaran, ModeKompresi, SatuanUkuranMaks};
+
+    #[test]
+    fn bawaan_gui_folder_sama_dengan_akhiran_dan_tidak_menyentuh_pengaturan_lama() {
+        let p = Pengaturan::default();
+        assert!(p.opsi.folder_sama_dengan_masukan);
+        assert_eq!(p.opsi.akhiran, "_compressed");
+        assert!(p.opsi.pertahankan_struktur);
+        // Bawaan ini aman: tidak menimpa berkas asli.
+        assert!(crate::bahaya::periksa(&p.opsi, &[PathBuf::from(r"D:.jpg")]).is_empty());
+        // Inti (dipakai CLI) tidak ikut berubah.
+        assert_eq!(Opsi::default().akhiran, "");
+        assert!(!Opsi::default().folder_sama_dengan_masukan);
+
+        // Berkas pengaturan tanpa bagian opsi -> bawaan GUI.
+        let kosong: Pengaturan = gabung_lunak(&serde_json::json!({ "pref": {} }));
+        assert_eq!(kosong.opsi.akhiran, "_compressed");
+        // Pengguna lama yang sudah menyimpan opsi tetap memakai pilihannya.
+        let lama: Pengaturan = gabung_lunak(&serde_json::json!({
+            "opsi": { "folder_sama_dengan_masukan": false, "akhiran": "" }
+        }));
+        assert!(!lama.opsi.folder_sama_dengan_masukan);
+        assert_eq!(lama.opsi.akhiran, "");
+    }
 
     #[test]
     fn bolak_balik() {

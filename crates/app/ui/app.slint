@@ -59,6 +59,10 @@ export component AppWindow inherits Window {
     in-out property <int> baris-terpilih: -1;
     in property <[bool]> seleksi;
     in property <int> jumlah-terpilih;
+    in property <bool> ada-jpeg: true;
+    in property <bool> ada-png: true;
+    in property <bool> ada-webp: true;
+    in property <bool> ada-tiff: true;
     in property <int> jumlah-berkas;
     in property <bool> terpilih-ada-hasil;
     in property <bool> sedang-kompres;
@@ -400,7 +404,7 @@ export component AppWindow inherits Window {
                         TabelBerkas {
                             width: 100%;
                             height: 100%;
-                            judul: [@tr("Name"), @tr("Size"), @tr("Resolution"), @tr("Saved"), @tr("Status")];
+                            judul: [@tr("Name"), @tr("Format"), @tr("Size"), @tr("Resolution"), @tr("Saved"), @tr("Status")];
                             baris: root.baris;
                             terpilih <=> root.baris-terpilih;
                             seleksi: root.seleksi;
@@ -608,6 +612,10 @@ export component AppWindow inherits Window {
                     opsi <=> root.opsi;
                     current-index <=> root.panel.tab;
                     terkunci: root.sedang-kompres;
+                    ada-jpeg: root.ada-jpeg;
+                    ada-png: root.ada-png;
+                    ada-webp: root.ada-webp;
+                    ada-tiff: root.ada-tiff;
                     pilih-folder-keluaran => { root.pilih-folder-keluaran(); }
                 }
             }

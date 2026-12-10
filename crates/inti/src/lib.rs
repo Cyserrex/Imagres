@@ -13,6 +13,6 @@ pub mod resize;
 
 pub use batch::{akar_bersama, kompres_banyak, HasilBatch};
 pub use impor::{cek_regex, ekstensi_didukung, pindai, FilterImpor, FilterUkuran, KondisiUkuran, OpsiImpor};
-pub use kompres::{baca_ukuran, folder_keluaran, kompres_satu, Galat, Hasil, Status};
+pub use kompres::{baca_ukuran, deteksi_format, folder_keluaran, kompres_satu, Galat, Hasil, Status};
 pub use opsi::*;
 pub use pratinjau::{pratinjau, Pratinjau};

@@ -42,10 +42,16 @@ export struct OpsiUi {
 export component PanelOpsi inherits TabWidget {
     in-out property <OpsiUi> opsi;
     in property <bool> terkunci;
+    // Grup format yang relevan untuk isi daftar (lihat Daftar::format_relevan).
+    in property <bool> ada-jpeg: true;
+    in property <bool> ada-png: true;
+    in property <bool> ada-webp: true;
+    in property <bool> ada-tiff: true;
     callback pilih-folder-keluaran();
 
     property <bool> kualitas-aktif: root.opsi.mode-kompresi == 0 && !root.opsi.lossless && !root.terkunci;
     property <bool> bebas: !root.terkunci;
+    property <string> catatan-tak-dipakai: root.opsi.format == 0 ? @tr("not in the list") : @tr("not used for this output format");
 
     Tab {
         title: @tr("Compression");
@@ -92,11 +98,13 @@ export component PanelOpsi inherits TabWidget {
             }
             Bingkai {
                 judul: "JPEG";
+                aktif: root.ada-jpeg;
+                catatan: root.catatan-tak-dipakai;
                 Bidang {
                     label: @tr("Quality");
                     InputKualitas {
                         nilai <=> root.opsi.jpeg-kualitas;
-                        aktif: root.kualitas-aktif;
+                        aktif: root.kualitas-aktif && root.ada-jpeg;
                     }
                 }
                 Bidang {
@@ -104,23 +112,25 @@ export component PanelOpsi inherits TabWidget {
                     ComboBox {
                         model: [@tr("Auto"), "4:4:4", "4:2:2", "4:2:0", "4:1:1"];
                         current-index <=> root.opsi.jpeg-chroma;
-                        enabled: root.bebas;
+                        enabled: root.bebas && root.ada-jpeg;
                         width: 100px;
                     }
                     CheckBox {
                         text: @tr("Progressive");
                         checked <=> root.opsi.jpeg-progresif;
-                        enabled: root.bebas;
+                        enabled: root.bebas && root.ada-jpeg;
                     }
                 }
             }
             Bingkai {
                 judul: "PNG";
+                aktif: root.ada-png;
+                catatan: root.catatan-tak-dipakai;
                 Bidang {
                     label: @tr("Quality");
                     InputKualitas {
                         nilai <=> root.opsi.png-kualitas;
-                        aktif: root.kualitas-aktif;
+                        aktif: root.kualitas-aktif && root.ada-png;
                     }
                 }
                 Bidang {
@@ -129,28 +139,32 @@ export component PanelOpsi inherits TabWidget {
                         nilai <=> root.opsi.png-level;
                         minimum: 0;
                         maksimum: 6;
-                        aktif: root.bebas;
+                        aktif: root.bebas && root.ada-png;
                     }
                 }
             }
             Bingkai {
                 judul: "WebP";
+                aktif: root.ada-webp;
+                catatan: root.catatan-tak-dipakai;
                 Bidang {
                     label: @tr("Quality");
                     InputKualitas {
                         nilai <=> root.opsi.webp-kualitas;
-                        aktif: root.kualitas-aktif;
+                        aktif: root.kualitas-aktif && root.ada-webp;
                     }
                 }
             }
             Bingkai {
                 judul: "TIFF";
+                aktif: root.ada-tiff;
+                catatan: root.catatan-tak-dipakai;
                 Bidang {
                     label: @tr("Method");
                     ComboBox {
                         model: [@tr("Uncompressed"), "LZW", "Deflate", "PackBits"];
                         current-index <=> root.opsi.tiff-metode;
-                        enabled: root.bebas;
+                        enabled: root.bebas && root.ada-tiff;
                     }
                 }
                 Bidang {
@@ -158,7 +172,7 @@ export component PanelOpsi inherits TabWidget {
                     ComboBox {
                         model: [@tr("Fast"), @tr("Balanced"), @tr("Best")];
                         current-index <=> root.opsi.tiff-deflate;
-                        enabled: root.bebas && root.opsi.tiff-metode == 2;
+                        enabled: root.bebas && root.ada-tiff && root.opsi.tiff-metode == 2;
                     }
                 }
             }

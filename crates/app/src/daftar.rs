@@ -6,7 +6,7 @@ use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-use imagres_inti::pesan;
+use imagres_inti::{pesan, FormatKeluaran};
 
 use crate::format::{self, sebelum_sesudah};
 use crate::terjemah::{tr, trf};
@@ -20,6 +20,8 @@ pub struct BerkasBaru {
     pub akar: PathBuf,
     pub ukuran: u64,
     pub dimensi: Option<(u32, u32)>,
+    /// Format dari isi berkas; None bila tak terbaca.
+    pub format: Option<FormatKeluaran>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -68,6 +70,7 @@ pub struct Butir {
     pub akar: PathBuf,
     pub ukuran_asli: u64,
     pub dimensi_asli: Option<(u32, u32)>,
+    pub format_asli: Option<FormatKeluaran>,
     pub status: StatusButir,
 }
 
@@ -85,9 +88,16 @@ impl Butir {
         self.hasil().map(|h| format::hemat_persen(self.ukuran_asli, h.ukuran_hasil))
     }
 
-    /// Teks sel: nama, ukuran, resolusi, hemat, status pendek, status lengkap
-    /// (kolom terakhir untuk tooltip, tidak tampil sebagai kolom).
-    pub fn sel(&self) -> [String; 6] {
+    /// Format asal, atau "asal -> hasil" bila hasilnya berformat lain.
+    pub fn teks_format(&self) -> String {
+        let asal = self.format_asli.map(format::nama_format).unwrap_or("?");
+        let hasil = self.hasil().and_then(|h| format::format_dari_jalur(&h.jalur_hasil)).map(format::nama_format);
+        sebelum_sesudah(asal, hasil)
+    }
+
+    /// Teks sel: nama, format, ukuran, resolusi, hemat, status pendek, status
+    /// lengkap (kolom terakhir untuk tooltip, tidak tampil sebagai kolom).
+    pub fn sel(&self) -> [String; 7] {
         let h = self.hasil();
         let ukuran = sebelum_sesudah(&format::ukuran(self.ukuran_asli), h.map(|h| format::ukuran(h.ukuran_hasil)).as_deref());
         let resolusi = sebelum_sesudah(
@@ -95,7 +105,7 @@ impl Butir {
             h.and_then(|h| h.dimensi_hasil).map(|d| format::resolusi(Some(d))).as_deref(),
         );
         let hemat = self.hemat().map(format::persen).unwrap_or_default();
-        [self.nama(), ukuran, resolusi, hemat, teks_status_pendek(&self.status), teks_status(&self.status)]
+        [self.nama(), self.teks_format(), ukuran, resolusi, hemat, teks_status_pendek(&self.status), teks_status(&self.status)]
     }
 }
 
@@ -161,6 +171,7 @@ pub fn teks_status(s: &StatusButir) -> String {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kolom {
     Nama,
+    Format,
     Ukuran,
     Resolusi,
     Hemat,
@@ -171,10 +182,11 @@ impl Kolom {
     pub fn dari_indeks(i: i32) -> Option<Self> {
         Some(match i {
             0 => Kolom::Nama,
-            1 => Kolom::Ukuran,
-            2 => Kolom::Resolusi,
-            3 => Kolom::Hemat,
-            4 => Kolom::Status,
+            1 => Kolom::Format,
+            2 => Kolom::Ukuran,
+            3 => Kolom::Resolusi,
+            4 => Kolom::Hemat,
+            5 => Kolom::Status,
             _ => return None,
         })
     }
@@ -261,6 +273,7 @@ impl Daftar {
                 akar: b.akar,
                 ukuran_asli: b.ukuran,
                 dimensi_asli: b.dimensi,
+                format_asli: b.format,
                 status: StatusButir::Siap,
             });
             n += 1;
@@ -295,6 +308,7 @@ impl Daftar {
         let banding = |a: &Butir, b: &Butir| -> Ordering {
             match kolom {
                 Kolom::Nama => a.nama().to_lowercase().cmp(&b.nama().to_lowercase()),
+                Kolom::Format => a.teks_format().cmp(&b.teks_format()),
                 Kolom::Ukuran => a.ukuran_asli.cmp(&b.ukuran_asli),
                 Kolom::Resolusi => {
                     let px = |d: Option<(u32, u32)>| d.map(|(l, t)| l as u64 * t as u64).unwrap_or(0);
@@ -306,6 +320,21 @@ impl Daftar {
         };
         self.butir.sort_by(|a, b| if naik { banding(a, b) } else { banding(b, a) });
         self.bangun_indeks();
+    }
+
+    /// Grup opsi format mana yang relevan, urutan [JPEG, PNG, WebP, TIFF]:
+    /// format keluaran bila dikonversi, selain itu format yang ada di daftar.
+    /// Daftar kosong (atau tak satu pun formatnya terbaca) = semua relevan.
+    pub fn format_relevan(&self, keluaran: FormatKeluaran) -> [bool; 4] {
+        let urutan = [FormatKeluaran::Jpeg, FormatKeluaran::Png, FormatKeluaran::WebP, FormatKeluaran::Tiff];
+        if keluaran != FormatKeluaran::SamaDenganMasukan {
+            return urutan.map(|f| f == keluaran);
+        }
+        let ada: Vec<FormatKeluaran> = self.butir.iter().filter_map(|b| b.format_asli).collect();
+        if ada.is_empty() {
+            return [true; 4];
+        }
+        urutan.map(|f| ada.contains(&f))
     }
 
     pub fn id_gagal(&self) -> Vec<u64> {
@@ -371,7 +400,46 @@ mod uji {
     use crate::terjemah::{atur_bahasa, Bahasa};
 
     fn baru(jalur: &str, ukuran: u64) -> BerkasBaru {
-        BerkasBaru { jalur: jalur.into(), akar: Path::new(jalur).parent().unwrap().into(), ukuran, dimensi: Some((ukuran as u32, 10)) }
+        BerkasBaru {
+            jalur: jalur.into(),
+            akar: Path::new(jalur).parent().unwrap().into(),
+            ukuran,
+            dimensi: Some((ukuran as u32, 10)),
+            format: format::format_dari_jalur(Path::new(jalur)),
+        }
+    }
+
+    #[test]
+    fn kolom_format_asal_dan_hasil() {
+        let mut d = Daftar::default();
+        d.tambah(vec![baru(r"D:\a\1.png", 10), baru(r"D:\a\2.jpg", 10), baru(r"D:\a\3.dat", 10)]);
+        assert_eq!(d.butir()[0].sel()[1], "PNG");
+        assert_eq!(d.butir()[2].sel()[1], "?");
+        let id = d.semua_id();
+        // Dikonversi ke WebP.
+        d.atur_status(id[0], StatusButir::Terkompres(HasilButir { jalur_hasil: r"D:\a\1_compressed.webp".into(), ..hasil(5) }));
+        assert_eq!(d.butir()[0].sel()[1], "PNG \u{2192} WebP");
+        // Format sama: cukup satu label.
+        d.atur_status(id[1], StatusButir::Terkompres(HasilButir { jalur_hasil: r"D:\a\2_compressed.jpg".into(), ..hasil(5) }));
+        assert_eq!(d.butir()[1].sel()[1], "JPEG");
+        d.urutkan(Kolom::Format, true);
+        assert_eq!(d.butir()[0].nama(), "3.dat", "'?' terurut pertama");
+    }
+
+    #[test]
+    fn format_relevan_ikut_isi_daftar_dan_konversi() {
+        let mut d = Daftar::default();
+        assert_eq!(d.format_relevan(FormatKeluaran::SamaDenganMasukan), [true; 4], "daftar kosong: semua aktif");
+        d.tambah(vec![baru(r"D:\a\1.jpg", 10), baru(r"D:\a\2.jpeg", 10)]);
+        assert_eq!(d.format_relevan(FormatKeluaran::SamaDenganMasukan), [true, false, false, false]);
+        d.tambah(vec![baru(r"D:\a\3.png", 10), baru(r"D:\a\4.tiff", 10)]);
+        assert_eq!(d.format_relevan(FormatKeluaran::SamaDenganMasukan), [true, true, false, true]);
+        // Konversi: hanya format keluaran yang dipakai encoder.
+        assert_eq!(d.format_relevan(FormatKeluaran::WebP), [false, false, true, false]);
+        // Format tak terbaca semua: jangan kunci apa pun.
+        let mut x = Daftar::default();
+        x.tambah(vec![baru(r"D:\a\z.dat", 10)]);
+        assert_eq!(x.format_relevan(FormatKeluaran::SamaDenganMasukan), [true; 4]);
     }
 
     fn hasil(u: u64) -> HasilButir {
@@ -424,21 +492,22 @@ mod uji {
         let id = d.semua_id();
         let sel = d.butir()[0].sel();
         assert_eq!(sel[0], "1.jpg");
-        assert_eq!(sel[1], "2.00 KB");
-        assert_eq!(sel[3], "");
+        assert_eq!(sel[1], "JPEG");
+        assert_eq!(sel[2], "2.00 KB");
+        assert_eq!(sel[4], "");
         d.atur_status(id[0], StatusButir::Terkompres(hasil(1024)));
         d.atur_status(id[1], StatusButir::Dilewati(hasil(1000)));
         d.atur_status(id[2], StatusButir::Gagal("rusak".into()));
         d.atur_status(id[3], StatusButir::Dibatalkan);
         let sel = d.butir()[0].sel();
-        assert_eq!(sel[1], "2.00 KB \u{2192} 1.00 KB");
-        assert_eq!(sel[2], "2048\u{d7}10 \u{2192} 5\u{d7}5");
-        assert_eq!(sel[3], "50.0%");
-        assert_eq!(sel[4], "Compressed");
+        assert_eq!(sel[2], "2.00 KB \u{2192} 1.00 KB");
+        assert_eq!(sel[3], "2048\u{d7}10 \u{2192} 5\u{d7}5");
+        assert_eq!(sel[4], "50.0%");
         assert_eq!(sel[5], "Compressed");
-        assert_eq!(d.butir()[2].sel()[4], "Error");
-        assert_eq!(d.butir()[2].sel()[5], "Error: rusak");
-        assert_eq!(d.butir()[1].sel()[4], "Skipped");
+        assert_eq!(sel[6], "Compressed");
+        assert_eq!(d.butir()[2].sel()[5], "Error");
+        assert_eq!(d.butir()[2].sel()[6], "Error: rusak");
+        assert_eq!(d.butir()[1].sel()[5], "Skipped");
 
         let r = d.ringkasan(&id);
         assert_eq!((r.jumlah, r.terkompres, r.dilewati, r.gagal, r.dibatalkan), (4, 1, 1, 1, 1));

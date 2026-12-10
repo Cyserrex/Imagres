@@ -1,6 +1,6 @@
 // Tabel berkas yang rapat (baris 24px). StandardTableView bawaan terlalu
 // renggang untuk aplikasi utilitas, jadi tabel digambar sendiri di atas ListView.
-// Model baris: [nama, ukuran, resolusi, hemat, status singkat, status lengkap].
+// Model baris: [nama, format, ukuran, resolusi, hemat, status singkat, status lengkap].
 
 import { ListView, Palette } from "std-widgets.slint";
 
@@ -20,12 +20,13 @@ export component TabelBerkas inherits Rectangle {
     callback tip(string, length, length);
 
     property <length> tinggi-baris: 24px;
+    property <length> w-format: 96px;
     property <length> w-ukuran: 140px;
     property <length> w-resolusi: 140px;
     property <length> w-hemat: 60px;
     property <length> w-status: 160px;
-    property <length> w-nama: max(120px, root.width - root.w-ukuran - root.w-resolusi - root.w-hemat - root.w-status - 40px);
-    property <[length]> lebar: [root.w-nama, root.w-ukuran, root.w-resolusi, root.w-hemat, root.w-status];
+    property <length> w-nama: max(120px, root.width - root.w-format - root.w-ukuran - root.w-resolusi - root.w-hemat - root.w-status - 46px);
+    property <[length]> lebar: [root.w-nama, root.w-format, root.w-ukuran, root.w-resolusi, root.w-hemat, root.w-status];
 
     border-width: 1px;
     border-color: Palette.border;
@@ -102,9 +103,9 @@ export component TabelBerkas inherits Rectangle {
                     padding-left: 6px;
                     spacing: 6px;
                     for c[k] in r: Text {
-                        // Kolom ke-6 (status lengkap) hanya untuk tooltip.
-                        visible: k < 5;
-                        width: k < 5 ? root.lebar[k] : 0px;
+                        // Kolom ke-7 (status lengkap) hanya untuk tooltip.
+                        visible: k < 6;
+                        width: k < 6 ? root.lebar[k] : 0px;
                         text: c.text;
                         vertical-alignment: center;
                         overflow: elide;
@@ -122,8 +123,8 @@ export component TabelBerkas inherits Rectangle {
                         root.klik-ganda(i);
                     }
                     changed has-hover => {
-                        if (self.has-hover && r[5].text != r[4].text) {
-                            root.tip(r[5].text, self.absolute-position.x + root.w-nama + root.w-ukuran + root.w-resolusi + root.w-hemat, self.absolute-position.y + root.tinggi-baris);
+                        if (self.has-hover && r[6].text != r[5].text) {
+                            root.tip(r[6].text, self.absolute-position.x + root.w-nama + root.w-format + root.w-ukuran + root.w-resolusi + root.w-hemat, self.absolute-position.y + root.tinggi-baris);
                         } else {
                             root.tip("", 0, 0);
                         }

@@ -1,9 +1,36 @@
 //! Pemformatan angka untuk tampilan: ukuran berkas, persen, durasi, resolusi.
 //! Pemisah desimal mengikuti bahasa aktif (titik untuk Inggris, koma untuk Indonesia).
 
+use std::path::Path;
 use std::time::Duration;
 
+use imagres_inti::FormatKeluaran;
+
 use crate::terjemah::{bahasa_aktif, Bahasa};
+
+/// Label format untuk tabel. `SamaDenganMasukan` tidak pernah muncul di sini.
+pub fn nama_format(f: FormatKeluaran) -> &'static str {
+    match f {
+        FormatKeluaran::Jpeg => "JPEG",
+        FormatKeluaran::Png => "PNG",
+        FormatKeluaran::WebP => "WebP",
+        FormatKeluaran::Tiff => "TIFF",
+        FormatKeluaran::SamaDenganMasukan => "",
+    }
+}
+
+/// Format berkas hasil dari ekstensinya (berkas hasil ditulis Imagres sendiri,
+/// jadi ekstensinya selalu sesuai isi).
+pub fn format_dari_jalur(jalur: &Path) -> Option<FormatKeluaran> {
+    let e = jalur.extension()?.to_string_lossy().to_ascii_lowercase();
+    Some(match e.as_str() {
+        "jpg" | "jpeg" => FormatKeluaran::Jpeg,
+        "png" => FormatKeluaran::Png,
+        "webp" => FormatKeluaran::WebP,
+        "tif" | "tiff" => FormatKeluaran::Tiff,
+        _ => return None,
+    })
+}
 
 /// Ganti pemisah desimal sesuai bahasa.
 fn desimal(teks: String, bahasa: Bahasa) -> String {
