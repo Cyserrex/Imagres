@@ -35,8 +35,8 @@ export component AppWindow inherits Window {
     icon: root.ikon;
     min-width: 900px;
     min-height: 600px;
-    preferred-width: 1280px;
-    preferred-height: 800px;
+    preferred-width: 1180px;
+    preferred-height: 740px;
     background: Palette.background;
     default-font-size: 13px;
 
@@ -318,6 +318,10 @@ export component AppWindow inherits Window {
                     vertical-alignment: center;
                     color: Palette.foreground;
                 }
+                Button {
+                    text: @tr("Preferences");
+                    clicked => { root.tampil-pref = true; }
+                }
             }
 
             HorizontalLayout {
@@ -339,7 +343,7 @@ export component AppWindow inherits Window {
                                 { title: @tr("Name"), min-width: 160px, horizontal-stretch: 2 },
                                 { title: @tr("Size"), min-width: 150px },
                                 { title: @tr("Resolution"), min-width: 150px },
-                                { title: @tr("Saved"), min-width: 70px },
+                                { title: @tr("Saved"), min-width: 80px },
                                 { title: @tr("Status"), min-width: 150px, horizontal-stretch: 1 },
                             ];
                             rows: root.baris;
@@ -434,6 +438,9 @@ export component AppWindow inherits Window {
                                 visible: root.pratinjau-ada;
                                 if root.pratinjau-mode != 2: VerticalLayout {
                                     spacing: 4px;
+                                    horizontal-stretch: 1;
+                                    min-width: 0px;
+                                    preferred-width: 100px;
                                     kiri := Penampil {
                                         gambar: root.pratinjau-asli;
                                         lebar-asli: root.pratinjau-lebar;
@@ -447,10 +454,15 @@ export component AppWindow inherits Window {
                                         text: root.pratinjau-info-asli;
                                         color: Palette.foreground;
                                         overflow: elide;
+                                        min-width: 0px;
+                                        height: 20px;
                                     }
                                 }
                                 if root.pratinjau-mode != 1: VerticalLayout {
                                     spacing: 4px;
+                                    horizontal-stretch: 1;
+                                    min-width: 0px;
+                                    preferred-width: 100px;
                                     Penampil {
                                         gambar: root.pratinjau-hasil;
                                         lebar-asli: root.pratinjau-lebar;
@@ -471,6 +483,8 @@ export component AppWindow inherits Window {
                                         text: root.pratinjau-info-hasil;
                                         color: root.pratinjau-dilewati ? #d08000 : Palette.foreground;
                                         overflow: elide;
+                                        min-width: 0px;
+                                        height: 20px;
                                     }
                                 }
                             }

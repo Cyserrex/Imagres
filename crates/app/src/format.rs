@@ -26,9 +26,10 @@ pub fn ukuran_dengan(byte: u64, bahasa: Bahasa) -> String {
         i += 1;
     }
     // 3 angka penting: 1.46 MB, 14.6 MB, 146 MB.
-    let teks = if nilai >= 100.0 {
+    // Ambang memakai nilai sesudah pembulatan (99.97 -> "100", bukan "100.0").
+    let teks = if nilai >= 99.95 {
         format!("{nilai:.0} {}", SATUAN[i])
-    } else if nilai >= 10.0 {
+    } else if nilai >= 9.995 {
         format!("{nilai:.1} {}", SATUAN[i])
     } else {
         format!("{nilai:.2} {}", SATUAN[i])
@@ -100,6 +101,8 @@ mod uji {
         assert_eq!(ukuran_dengan(1_530_000, en), "1.46 MB");
         assert_eq!(ukuran_dengan(3 << 30, en), "3.00 GB");
         assert_eq!(ukuran_dengan(1536, Bahasa::Indonesia), "1,50 KB");
+        assert_eq!(ukuran_dengan(102_361, en), "100 KB");
+        assert_eq!(ukuran_dengan(10_235, en), "10.0 KB");
     }
 
     #[test]

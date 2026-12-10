@@ -144,6 +144,7 @@ pub fn jalankan() -> Result<(), slint::PlatformError> {
     Timer::single_shot(Duration::from_millis(50), move || {
         dengan_app(|a| {
             a.baca_tema_sistem();
+            a.pas_ke_layar();
             if !argumen.is_empty() {
                 let sub = a.pengaturan.borrow().pref.impor_subfolder;
                 a.impor(argumen, OpsiImpor { subfolder: sub, ..Default::default() });
@@ -345,6 +346,32 @@ impl Aplikasi {
             }
             EventResult::Propagate
         });
+    }
+
+    /// Pastikan jendela muat di monitor (mis. ukuran tersimpan dari monitor lain
+    /// atau DPI 150%) lalu letakkan di tengah.
+    fn pas_ke_layar(&self) {
+        let ui = self.ui();
+        let monitor = ui
+            .window()
+            .with_winit_window(|w| w.current_monitor().map(|m| (m.position(), m.size(), w.outer_size(), w.inner_size())))
+            .flatten();
+        let Some((posisi, layar, luar, dalam)) = monitor else { return };
+        let bingkai_l = luar.width.saturating_sub(dalam.width);
+        let bingkai_t = luar.height.saturating_sub(dalam.height);
+        // Sisakan ruang untuk taskbar.
+        let maks_l = (layar.width as f32 * 0.96) as u32;
+        let maks_t = (layar.height as f32 * 0.90) as u32;
+        let mut l = luar.width;
+        let mut t = luar.height;
+        if l > maks_l || t > maks_t {
+            l = l.min(maks_l);
+            t = t.min(maks_t);
+            ui.window().set_size(slint::PhysicalSize::new(l.saturating_sub(bingkai_l), t.saturating_sub(bingkai_t)));
+        }
+        let x = posisi.x + (layar.width as i32 - l as i32) / 2;
+        let y = posisi.y + ((layar.height as i32 - t as i32) / 2 - 16).max(0);
+        ui.window().set_position(slint::PhysicalPosition::new(x, y));
     }
 
     fn baca_tema_sistem(&self) {

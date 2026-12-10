@@ -170,6 +170,12 @@ export component Penampil inherits Rectangle {
     clip: true;
     background: Palette.alternate-background;
     border-radius: 4px;
+    min-width: 60px;
+    min-height: 60px;
+    preferred-width: 100px;
+    preferred-height: 100px;
+    horizontal-stretch: 1;
+    vertical-stretch: 1;
 
     Image {
         source: root.gambar;
