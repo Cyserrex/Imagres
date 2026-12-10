@@ -83,8 +83,9 @@ impl Butir {
         self.hasil().map(|h| format::hemat_persen(self.ukuran_asli, h.ukuran_hasil))
     }
 
-    /// Teks 5 kolom: nama, ukuran, resolusi, hemat, status.
-    pub fn sel(&self) -> [String; 5] {
+    /// Teks sel: nama, ukuran, resolusi, hemat, status pendek, status lengkap
+    /// (kolom terakhir untuk tooltip, tidak tampil sebagai kolom).
+    pub fn sel(&self) -> [String; 6] {
         let h = self.hasil();
         let ukuran = sebelum_sesudah(&format::ukuran(self.ukuran_asli), h.map(|h| format::ukuran(h.ukuran_hasil)).as_deref());
         let resolusi = sebelum_sesudah(
@@ -92,7 +93,7 @@ impl Butir {
             h.and_then(|h| h.dimensi_hasil).map(|d| format::resolusi(Some(d))).as_deref(),
         );
         let hemat = self.hemat().map(format::persen).unwrap_or_default();
-        [self.nama(), ukuran, resolusi, hemat, teks_status(&self.status)]
+        [self.nama(), ukuran, resolusi, hemat, teks_status_pendek(&self.status), teks_status(&self.status)]
     }
 }
 
@@ -108,6 +109,31 @@ pub fn terjemahkan_peringatan(p: &str) -> String {
         tr("File dates could not be preserved")
     } else {
         p.to_owned()
+    }
+}
+
+/// Label singkat untuk kolom status; rincian ada di `teks_status` (tooltip).
+pub fn teks_status_pendek(s: &StatusButir) -> String {
+    let catatan = |h: &HasilButir| -> Option<String> {
+        if h.peringatan.is_empty() {
+            None
+        } else if h.peringatan.iter().all(|p| p.starts_with("Disimpan sebagai JPEG non-progresif")) {
+            Some(tr("baseline"))
+        } else {
+            Some(tr("with warnings"))
+        }
+    };
+    match s {
+        StatusButir::Terkompres(h) => match catatan(h) {
+            Some(c) => format!("{} ({c})", tr("Compressed")),
+            None => tr("Compressed"),
+        },
+        StatusButir::Dilewati(h) => match catatan(h) {
+            Some(c) => format!("{} ({c})", tr("Skipped")),
+            None => tr("Skipped"),
+        },
+        StatusButir::Gagal(_) => tr("Error"),
+        lain => teks_status(lain),
     }
 }
 
@@ -407,7 +433,10 @@ mod uji {
         assert_eq!(sel[2], "2048\u{d7}10 \u{2192} 5\u{d7}5");
         assert_eq!(sel[3], "50.0%");
         assert_eq!(sel[4], "Compressed");
-        assert_eq!(d.butir()[2].sel()[4], "Error: rusak");
+        assert_eq!(sel[5], "Compressed");
+        assert_eq!(d.butir()[2].sel()[4], "Error");
+        assert_eq!(d.butir()[2].sel()[5], "Error: rusak");
+        assert_eq!(d.butir()[1].sel()[4], "Skipped");
 
         let r = d.ringkasan(&id);
         assert_eq!((r.jumlah, r.terkompres, r.dilewati, r.gagal, r.dibatalkan), (4, 1, 1, 1, 1));
@@ -426,7 +455,8 @@ mod uji {
             peringatan: vec!["Disimpan sebagai JPEG non-progresif (mode progresif gagal untuk gambar ini)".into()],
             ..hasil(1)
         };
-        let t = teks_status(&StatusButir::Terkompres(h));
+        let t = teks_status(&StatusButir::Terkompres(h.clone()));
         assert!(t.contains("baseline JPEG"), "{t}");
+        assert_eq!(teks_status_pendek(&StatusButir::Terkompres(h)), "Compressed (baseline)");
     }
 }

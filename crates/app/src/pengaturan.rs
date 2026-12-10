@@ -96,23 +96,20 @@ pub struct UkuranJendela {
     pub tinggi: f32,
 }
 
-/// Grup panel yang terbuka (true) atau terlipat.
+/// Keadaan tata letak: tab opsi aktif dan panel pratinjau.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct PanelTerbuka {
-    pub kompresi: bool,
-    pub jpeg: bool,
-    pub png: bool,
-    pub webp: bool,
-    pub tiff: bool,
-    pub resize: bool,
-    pub keluaran: bool,
+    /// 0 Kompresi, 1 Ubah ukuran, 2 Keluaran.
+    pub tab_opsi: i32,
     pub pratinjau: bool,
+    /// Bagian tinggi area kiri untuk pratinjau (0.15..=0.75).
+    pub rasio_pratinjau: f32,
 }
 
 impl Default for PanelTerbuka {
     fn default() -> Self {
-        Self { kompresi: true, jpeg: true, png: false, webp: false, tiff: false, resize: false, keluaran: true, pratinjau: true }
+        Self { tab_opsi: 0, pratinjau: true, rasio_pratinjau: 0.38 }
     }
 }
 
@@ -162,6 +159,10 @@ impl Pengaturan {
         // pernah memilihnya lalu komputer mati sesudah kompres berikutnya.
         if self.aksi_selesai.aksi_daya().is_some() {
             self.aksi_selesai = AksiSelesai::Tidak;
+        }
+        self.panel.tab_opsi = self.panel.tab_opsi.clamp(0, 2);
+        if !(0.15..=0.75).contains(&self.panel.rasio_pratinjau) {
+            self.panel.rasio_pratinjau = PanelTerbuka::default().rasio_pratinjau;
         }
         if let Some(j) = &mut self.jendela {
             if !(j.lebar.is_finite() && j.tinggi.is_finite()) || j.lebar < 200.0 || j.tinggi < 200.0 {
@@ -277,7 +278,8 @@ mod uji {
         p.pref.bahasa = PilihanBahasa::Indonesia;
         p.pref.thread = 1;
         p.jendela = Some(UkuranJendela { lebar: 1200.0, tinggi: 700.0 });
-        p.panel.png = true;
+        p.panel.tab_opsi = 2;
+        p.panel.rasio_pratinjau = 0.5;
         p.aksi_selesai = AksiSelesai::BukaFolder;
         p.konfirmasi.timpa_asli = true;
         p.folder_terakhir.keluaran = Some(PathBuf::from(r"D:\hasil"));

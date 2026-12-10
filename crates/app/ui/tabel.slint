@@ -1,0 +1,126 @@
+// Tabel berkas yang rapat (baris 24px). StandardTableView bawaan terlalu
+// renggang untuk aplikasi utilitas, jadi tabel digambar sendiri di atas ListView.
+// Model baris: [nama, ukuran, resolusi, hemat, status singkat, status lengkap].
+
+import { ListView, Palette } from "std-widgets.slint";
+
+export component TabelBerkas inherits Rectangle {
+    in property <[[StandardListViewItem]]> baris;
+    in-out property <int> terpilih: -1;
+    in-out property <int> kolom-urut: -1;
+    in-out property <bool> urut-naik: true;
+    in property <[string]> judul;
+    callback urutkan(int, bool);
+    callback dipilih(int);
+    callback klik-ganda(int);
+    // Teks kosong = sembunyikan tooltip.
+    callback tip(string, length, length);
+
+    property <length> tinggi-baris: 24px;
+    property <length> w-ukuran: 140px;
+    property <length> w-resolusi: 140px;
+    property <length> w-hemat: 60px;
+    property <length> w-status: 160px;
+    property <length> w-nama: max(120px, root.width - root.w-ukuran - root.w-resolusi - root.w-hemat - root.w-status - 40px);
+    property <[length]> lebar: [root.w-nama, root.w-ukuran, root.w-resolusi, root.w-hemat, root.w-status];
+
+    border-width: 1px;
+    border-color: Palette.border;
+    border-radius: 4px;
+    clip: true;
+    // Ukuran eksplisit: lebar kolom bergantung pada lebar tabel, jadi tabel
+    // tidak boleh mengambil batas ukurannya dari isi.
+    min-width: 300px;
+    max-width: 100000px;
+    preferred-width: 600px;
+    min-height: 80px;
+    max-height: 100000px;
+    preferred-height: 200px;
+
+    VerticalLayout {
+        padding: 1px;
+        Rectangle {
+            height: 24px;
+            background: Palette.alternate-background;
+            HorizontalLayout {
+                x: 0;
+                y: 0;
+                width: parent.width;
+                height: parent.height;
+                padding-left: 6px;
+                spacing: 6px;
+                for j[k] in root.judul: Rectangle {
+                    width: root.lebar[k];
+                    sentuh-kepala := TouchArea {
+                        clicked => {
+                            if (root.kolom-urut == k) {
+                                root.urut-naik = !root.urut-naik;
+                            } else {
+                                root.kolom-urut = k;
+                                root.urut-naik = true;
+                            }
+                            root.urutkan(k, root.urut-naik);
+                        }
+                    }
+                    Text {
+                        width: 100%;
+                        height: 100%;
+                        text: j + (root.kolom-urut == k ? (root.urut-naik ? "  \u{2191}" : "  \u{2193}") : "");
+                        vertical-alignment: center;
+                        overflow: elide;
+                        font-size: 12px;
+                        font-weight: 600;
+                        color: Palette.foreground;
+                        opacity: sentuh-kepala.has-hover ? 1 : 0.8;
+                    }
+                }
+            }
+        }
+        Rectangle {
+            height: 1px;
+            background: Palette.border;
+        }
+        ListView {
+            vertical-stretch: 1;
+            for r[i] in root.baris: Rectangle {
+                height: root.tinggi-baris;
+                background: i == root.terpilih ? Palette.selection-background
+                    : sentuh.has-hover ? Palette.alternate-background
+                    : transparent;
+                HorizontalLayout {
+                    x: 0;
+                    y: 0;
+                    width: parent.width;
+                    height: parent.height;
+                    padding-left: 6px;
+                    spacing: 6px;
+                    for c[k] in r: Text {
+                        // Kolom ke-6 (status lengkap) hanya untuk tooltip.
+                        visible: k < 5;
+                        width: k < 5 ? root.lebar[k] : 0px;
+                        text: c.text;
+                        vertical-alignment: center;
+                        overflow: elide;
+                        color: i == root.terpilih ? Palette.selection-foreground : Palette.foreground;
+                    }
+                }
+                sentuh := TouchArea {
+                    clicked => {
+                        root.terpilih = i;
+                        root.dipilih(i);
+                    }
+                    double-clicked => {
+                        root.klik-ganda(i);
+                    }
+                    changed has-hover => {
+                        if (self.has-hover && r[5].text != r[4].text) {
+                            root.tip(r[5].text, self.absolute-position.x + root.w-nama + root.w-ukuran + root.w-resolusi + root.w-hemat, self.absolute-position.y + root.tinggi-baris);
+                        } else {
+                            root.tip("", 0, 0);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

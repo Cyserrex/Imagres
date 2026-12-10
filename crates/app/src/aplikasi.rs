@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 use imagres_inti::{akar_bersama, baca_ukuran, cek_regex, kompres_banyak, pindai, HasilBatch, Opsi, OpsiImpor, Status};
 use slint::winit_030::{winit, EventResult, WinitWindowAccessor};
 use slint::{
-    CloseRequestResponse, ComponentHandle, Image, LogicalSize, Model, ModelRc, SharedPixelBuffer, SharedString,
+    CloseRequestResponse, ComponentHandle, Image, Model, ModelRc, SharedPixelBuffer, SharedString,
     StandardListViewItem, Timer, TimerMode, VecModel,
 };
 
@@ -199,13 +199,9 @@ impl Aplikasi {
             ui.set_opsi(ke_ui(&p.opsi, &p.ingatan));
             ui.set_panel(panel_ke_ui(&p.panel));
             ui.set_buka_pratinjau(p.panel.pratinjau);
+            ui.set_rasio_pratinjau(p.panel.rasio_pratinjau);
             ui.set_pref(pref_ke_ui(&p.pref));
             ui.set_aksi_selesai(p.aksi_selesai.indeks());
-            if p.pref.ingat_ukuran_jendela {
-                if let Some(j) = p.jendela {
-                    ui.window().set_size(LogicalSize::new(j.lebar, j.tinggi));
-                }
-            }
         }
         self.terapkan_bahasa();
         self.segarkan_status_umum();
@@ -256,7 +252,10 @@ impl Aplikasi {
         ui.on_panel_berubah(|| {
             dengan_app(|a| {
                 let ui = a.ui();
-                let terbuka = panel_dari_ui(&ui.get_panel(), ui.get_buka_pratinjau());
+                let terbuka = panel_dari_ui(&ui.get_panel(), ui.get_buka_pratinjau(), ui.get_rasio_pratinjau());
+                if terbuka == a.pengaturan.borrow().panel {
+                    return;
+                }
                 let pratinjau_baru = terbuka.pratinjau && !a.pengaturan.borrow().panel.pratinjau;
                 a.pengaturan.borrow_mut().panel = terbuka;
                 a.jadwalkan_simpan();
@@ -348,30 +347,37 @@ impl Aplikasi {
         });
     }
 
-    /// Pastikan jendela muat di monitor (mis. ukuran tersimpan dari monitor lain
-    /// atau DPI 150%) lalu letakkan di tengah.
+    /// Pulihkan ukuran tersimpan, pastikan jendela muat di monitor (mis. ukuran
+    /// dari monitor lain atau DPI 150%), lalu letakkan di tengah. Semua lewat
+    /// winit sesudah jendela tampil: ukuran klien winit konsisten dengan yang
+    /// disimpan `simpan_sekarang` (menu bar asli Windows di luar area klien).
     fn pas_ke_layar(&self) {
         let ui = self.ui();
-        let monitor = ui
-            .window()
-            .with_winit_window(|w| w.current_monitor().map(|m| (m.position(), m.size(), w.outer_size(), w.inner_size())))
-            .flatten();
-        let Some((posisi, layar, luar, dalam)) = monitor else { return };
-        let bingkai_l = luar.width.saturating_sub(dalam.width);
-        let bingkai_t = luar.height.saturating_sub(dalam.height);
-        // Sisakan ruang untuk taskbar.
-        let maks_l = (layar.width as f32 * 0.96) as u32;
-        let maks_t = (layar.height as f32 * 0.90) as u32;
-        let mut l = luar.width;
-        let mut t = luar.height;
-        if l > maks_l || t > maks_t {
-            l = l.min(maks_l);
-            t = t.min(maks_t);
-            ui.window().set_size(slint::PhysicalSize::new(l.saturating_sub(bingkai_l), t.saturating_sub(bingkai_t)));
-        }
-        let x = posisi.x + (layar.width as i32 - l as i32) / 2;
-        let y = posisi.y + ((layar.height as i32 - t as i32) / 2 - 16).max(0);
-        ui.window().set_position(slint::PhysicalPosition::new(x, y));
+        let tersimpan = {
+            let p = self.pengaturan.borrow();
+            if p.pref.ingat_ukuran_jendela { p.jendela } else { None }
+        };
+        ui.window().with_winit_window(|w| {
+            let Some(m) = w.current_monitor() else { return };
+            let (posisi, layar) = (m.position(), m.size());
+            let skala = w.scale_factor();
+            let (luar, dalam) = (w.outer_size(), w.inner_size());
+            let bingkai_l = luar.width.saturating_sub(dalam.width);
+            let bingkai_t = luar.height.saturating_sub(dalam.height);
+            let (mut l, mut t) = match tersimpan {
+                Some(j) => ((j.lebar as f64 * skala) as u32, (j.tinggi as f64 * skala) as u32),
+                None => (dalam.width, dalam.height),
+            };
+            // Sisakan ruang untuk taskbar.
+            l = l.min((layar.width as f32 * 0.96) as u32 - bingkai_l);
+            t = t.min((layar.height as f32 * 0.90) as u32 - bingkai_t);
+            if (l, t) != (dalam.width, dalam.height) {
+                let _ = w.request_inner_size(winit::dpi::PhysicalSize::new(l, t));
+            }
+            let x = posisi.x + (layar.width as i32 - (l + bingkai_l) as i32) / 2;
+            let y = posisi.y + ((layar.height as i32 - (t + bingkai_t) as i32) / 2 - 16).max(0);
+            w.set_outer_position(winit::dpi::PhysicalPosition::new(x, y));
+        });
     }
 
     fn baca_tema_sistem(&self) {
@@ -712,6 +718,7 @@ impl Aplikasi {
         ui.set_opsi(ke_ui(&p.opsi, &p.ingatan));
         ui.set_panel(panel_ke_ui(&p.panel));
         ui.set_buka_pratinjau(p.panel.pratinjau);
+        ui.set_rasio_pratinjau(p.panel.rasio_pratinjau);
         ui.set_pref(pref_ke_ui(&p.pref));
         ui.set_aksi_selesai(p.aksi_selesai.indeks());
         *self.pengaturan.borrow_mut() = p;
@@ -731,10 +738,10 @@ impl Aplikasi {
             let mut p = self.pengaturan.borrow_mut();
             p.aksi_selesai = AksiSelesai::dari_indeks(ui.get_aksi_selesai());
             p.jendela = if p.pref.ingat_ukuran_jendela {
-                let skala = ui.window().scale_factor();
-                let ukuran = ui.window().size().to_logical(skala);
-                (ukuran.width >= 200.0 && ukuran.height >= 200.0)
-                    .then_some(UkuranJendela { lebar: ukuran.width, tinggi: ukuran.height })
+                let ukuran = ui.window().with_winit_window(|w| w.inner_size().to_logical::<f32>(w.scale_factor()));
+                ukuran
+                    .filter(|u| u.width >= 200.0 && u.height >= 200.0)
+                    .map(|u| UkuranJendela { lebar: u.width, tinggi: u.height })
                     .or(p.jendela)
             } else {
                 None

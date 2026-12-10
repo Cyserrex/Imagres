@@ -35,28 +35,11 @@ pub fn pref_dari_ui(u: &PrefUi) -> Preferensi {
 }
 
 pub fn panel_ke_ui(p: &PanelTerbuka) -> PanelUi {
-    PanelUi {
-        kompresi: p.kompresi,
-        jpeg: p.jpeg,
-        png: p.png,
-        webp: p.webp,
-        tiff: p.tiff,
-        resize: p.resize,
-        keluaran: p.keluaran,
-    }
+    PanelUi { tab: p.tab_opsi }
 }
 
-pub fn panel_dari_ui(u: &PanelUi, pratinjau: bool) -> PanelTerbuka {
-    PanelTerbuka {
-        kompresi: u.kompresi,
-        jpeg: u.jpeg,
-        png: u.png,
-        webp: u.webp,
-        tiff: u.tiff,
-        resize: u.resize,
-        keluaran: u.keluaran,
-        pratinjau,
-    }
+pub fn panel_dari_ui(u: &PanelUi, pratinjau: bool, rasio_pratinjau: f32) -> PanelTerbuka {
+    PanelTerbuka { tab_opsi: u.tab.clamp(0, 2), pratinjau, rasio_pratinjau }
 }
 
 /// Indeks combobox satuan: byte, KB, MB.
@@ -130,8 +113,8 @@ mod uji {
 
     #[test]
     fn panel_bolak_balik() {
-        let p = PanelTerbuka { png: true, kompresi: false, pratinjau: false, ..PanelTerbuka::default() };
-        assert_eq!(panel_dari_ui(&panel_ke_ui(&p), false), p);
+        let p = PanelTerbuka { tab_opsi: 1, pratinjau: false, rasio_pratinjau: 0.5 };
+        assert_eq!(panel_dari_ui(&panel_ke_ui(&p), false, 0.5), p);
     }
 
     #[test]

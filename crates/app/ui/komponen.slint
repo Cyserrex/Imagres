@@ -1,96 +1,119 @@
-// Komponen kecil yang dipakai ulang: grup terlipat, baris label, input kualitas,
-// lapisan dialog modal, dan penampil gambar dengan zoom/geser.
+// Komponen kecil yang dipakai ulang: tombol ikon, bingkai grup, baris label,
+// input kualitas, lapisan dialog modal, dan penampil gambar dengan zoom/geser.
 
 import { Palette, Slider, SpinBox } from "std-widgets.slint";
 
-// Grup yang bisa dilipat (judul + isi).
-export component Grup inherits VerticalLayout {
-    in property <string> judul;
-    in-out property <bool> terbuka: true;
-    callback diubah();
-    spacing: 0px;
+// Ikon garis 16x16 buatan sendiri (path SVG), dipakai di bilah alat.
+export global Ikon {
+    out property <string> tambah-berkas: "M3.5 1.5 H9 L12.5 5 V14.5 H3.5 Z M9 1.5 V5 H12.5 M8 7.5 V12.5 M5.5 10 H10.5";
+    out property <string> tambah-folder: "M1.5 3 H6 L7.5 4.5 H14.5 V13.5 H1.5 Z M8 6.5 V11.5 M5.5 9 H10.5";
+    out property <string> impor-lanjutan: "M1.5 2.5 H14.5 L9.5 8.5 V13.5 L6.5 12 V8.5 Z";
+    out property <string> hapus: "M4 4 L12 12 M12 4 L4 12";
+    out property <string> kosongkan: "M2 3.5 H14 M2 7 H9 M2 10.5 H7 M10.5 9.5 L14 13 M14 9.5 L10.5 13";
+    out property <string> buka-hasil: "M2 2.5 H14 V13.5 H2 Z M2 11 L6 7 L9.5 10.5 L11 9 L14 12";
+    out property <string> di-folder: "M1.5 3 H6 L7.5 4.5 H14.5 V7 M1.5 3 V13.5 H7.5 M13.5 11 A2.5 2.5 0 1 1 8.5 11 A2.5 2.5 0 1 1 13.5 11 M12.8 12.8 L14.8 14.8";
+    out property <string> preferensi: "M1.5 4.5 H5 M9 4.5 H14.5 M5 4.5 A2 2 0 1 0 9 4.5 A2 2 0 1 0 5 4.5 M1.5 11.5 H7 M11 11.5 H14.5 M7 11.5 A2 2 0 1 0 11 11.5 A2 2 0 1 0 7 11.5";
+}
 
-    Rectangle {
-        height: 34px;
-        border-radius: 4px;
-        background: sentuh.has-hover ? Palette.alternate-background : transparent;
-        HorizontalLayout {
-            padding-left: 6px;
-            padding-right: 6px;
-            spacing: 8px;
-            VerticalLayout {
-                alignment: center;
-                Path {
-                width: 12px;
-                height: 12px;
-                viewbox-width: 12;
-                viewbox-height: 12;
-                commands: root.terbuka ? "M 2 4 L 6 8 L 10 4" : "M 4 2 L 8 6 L 4 10";
-                stroke: Palette.foreground;
-                stroke-width: 1.5px;
-                }
-            }
-            Text {
-                text: root.judul;
-                vertical-alignment: center;
-                font-weight: 600;
-                color: Palette.foreground;
-                horizontal-stretch: 1;
-            }
-        }
-        sentuh := TouchArea {
-            clicked => {
-                root.terbuka = !root.terbuka;
-                root.diubah();
-            }
+// Tombol ikon kecil dengan tooltip (tooltip digambar oleh jendela utama).
+export component TombolIkon inherits Rectangle {
+    in property <string> ikon;
+    in property <string> tip;
+    in property <bool> aktif: true;
+    callback clicked();
+    callback hover(bool);
+
+    width: 30px;
+    height: 30px;
+    border-radius: 4px;
+    background: !root.aktif ? transparent : sentuh.pressed ? Palette.border : sentuh.has-hover ? Palette.alternate-background : transparent;
+    accessible-role: button;
+    accessible-label: root.tip;
+    accessible-action-default => {
+        if (root.aktif) {
+            root.clicked();
         }
     }
 
-    Rectangle {
-        clip: true;
-        height: root.terbuka ? isi.preferred-height : 0px;
-        isi := VerticalLayout {
-            x: 0;
-            y: 0;
-            width: parent.width;
-            height: self.preferred-height;
-            padding-left: 8px;
-            padding-right: 4px;
-            padding-top: 2px;
-            padding-bottom: 12px;
-            spacing: 8px;
-            @children
-        }
+    Path {
+        x: 7px;
+        y: 7px;
+        width: 16px;
+        height: 16px;
+        viewbox-width: 16;
+        viewbox-height: 16;
+        commands: root.ikon;
+        stroke: Palette.foreground;
+        stroke-width: 1.3px;
+        fill: transparent;
+        opacity: root.aktif ? 1 : 0.35;
     }
 
+    sentuh := TouchArea {
+        clicked => {
+            if (root.aktif) {
+                root.clicked();
+            }
+        }
+        changed has-hover => {
+            root.hover(self.has-hover);
+        }
+    }
+}
+
+// Garis pemisah vertikal di bilah alat.
+export component Pemisah inherits Rectangle {
+    width: 9px;
     Rectangle {
-        height: 1px;
+        x: 4px;
+        width: 1px;
+        height: 18px;
         background: Palette.border;
+    }
+}
+
+// Grup berbingkai tipis dengan judul kecil.
+export component Bingkai inherits Rectangle {
+    in property <string> judul;
+    border-width: 1px;
+    border-color: Palette.border;
+    border-radius: 4px;
+    VerticalLayout {
+        padding: 6px;
+        padding-top: 3px;
+        spacing: 3px;
+        Text {
+            text: root.judul;
+            font-weight: 600;
+            font-size: 12px;
+            color: Palette.foreground;
+        }
+        @children
     }
 }
 
 // Satu baris: label di kiri, kontrol di kanan.
 export component Bidang inherits HorizontalLayout {
     in property <string> label;
-    in property <length> lebar-label: 112px;
-    spacing: 8px;
+    in property <length> lebar-label: 80px;
+    spacing: 6px;
     Text {
         text: root.label;
         width: root.lebar-label;
         vertical-alignment: center;
-        wrap: word-wrap;
+        overflow: elide;
         color: Palette.foreground;
     }
     @children
 }
 
-// Penggeser + spinbox untuk kualitas 0..100, selalu sinkron.
+// Penggeser + spinbox kecil, selalu sinkron.
 export component InputKualitas inherits HorizontalLayout {
     in-out property <int> nilai;
     in property <bool> aktif: true;
     in property <int> minimum: 0;
     in property <int> maksimum: 100;
-    spacing: 8px;
+    spacing: 6px;
     geser := Slider {
         minimum: root.minimum;
         maximum: root.maksimum;
@@ -106,7 +129,7 @@ export component InputKualitas inherits HorizontalLayout {
         maximum: root.maksimum;
         value <=> root.nilai;
         enabled: root.aktif;
-        width: 92px;
+        width: 96px;
     }
     changed nilai => {
         geser.value = root.nilai;
@@ -116,7 +139,7 @@ export component InputKualitas inherits HorizontalLayout {
 // Dialog modal di atas jendela utama.
 export component Lapisan inherits Rectangle {
     in property <string> judul;
-    in property <length> lebar-kartu: 480px;
+    in property <length> lebar-kartu: 460px;
     background: #00000078;
 
     TouchArea { }
@@ -138,11 +161,11 @@ export component Lapisan inherits Rectangle {
             y: 0;
             width: parent.width;
             height: parent.height;
-            padding: 20px;
-            spacing: 12px;
+            padding: 16px;
+            spacing: 8px;
             Text {
                 text: root.judul;
-                font-size: 18px;
+                font-size: 16px;
                 font-weight: 600;
                 wrap: word-wrap;
                 color: Palette.foreground;
@@ -171,7 +194,7 @@ export component Penampil inherits Rectangle {
     background: Palette.alternate-background;
     border-radius: 4px;
     min-width: 60px;
-    min-height: 60px;
+    min-height: 40px;
     preferred-width: 100px;
     preferred-height: 100px;
     horizontal-stretch: 1;
@@ -186,7 +209,7 @@ export component Penampil inherits Rectangle {
         y: (root.height - self.height) / 2 + root.geser-y;
     }
 
-    sentuh := TouchArea {
+    TouchArea {
         mouse-cursor: self.pressed ? MouseCursor.grabbing : MouseCursor.grab;
         pointer-event(e) => {
             if (e.kind == PointerEventKind.down) {

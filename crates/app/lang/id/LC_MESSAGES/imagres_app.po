@@ -362,10 +362,10 @@ msgid "Maximum size"
 msgstr "Ukuran maksimum"
 
 msgid "Lossless"
-msgstr "Lossless (tanpa kehilangan)"
+msgstr "Lossless"
 
 msgid "Keep metadata (EXIF)"
-msgstr "Pertahankan metadata (EXIF)"
+msgstr "Simpan metadata EXIF"
 
 msgid "Chroma subsampling"
 msgstr "Subsampling kroma"
@@ -580,3 +580,28 @@ msgstr "Berkas asli gagal dihapus"
 
 msgid "File dates could not be preserved"
 msgstr "Tanggal berkas tidak bisa dipertahankan"
+
+# --- Tata letak ringkas ---
+msgid "Chroma"
+msgstr "Kroma"
+
+msgid "Optimization"
+msgstr "Optimasi"
+
+msgid "Method"
+msgstr "Metode"
+
+msgid "After compression"
+msgstr "Sesudah kompresi"
+
+msgid "baseline"
+msgstr "non-progresif"
+
+msgid "with warnings"
+msgstr "dengan peringatan"
+
+msgid "Skipped"
+msgstr "Dilewati"
+
+msgid "Error"
+msgstr "Galat"
