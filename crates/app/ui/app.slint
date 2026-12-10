@@ -57,6 +57,8 @@ export component AppWindow inherits Window {
 
     in property <[[StandardListViewItem]]> baris;
     in-out property <int> baris-terpilih: -1;
+    in property <[bool]> seleksi;
+    in property <int> jumlah-terpilih;
     in property <int> jumlah-berkas;
     in property <bool> terpilih-ada-hasil;
     in property <bool> sedang-kompres;
@@ -129,7 +131,9 @@ export component AppWindow inherits Window {
     callback buka-hasil();
     callback tampilkan-di-folder();
     callback urutkan(int, bool);
-    callback baris-dipilih(int);
+    // (indeks, ctrl, shift)
+    callback baris-dipilih(int, bool, bool);
+    callback pilih-semua();
     callback kompres();
     callback kompres-gagal();
     callback batal();
@@ -212,8 +216,13 @@ export component AppWindow inherits Window {
             title: @tr("Edit");
             MenuItem {
                 title: @tr("Remove selected");
-                enabled: !root.sibuk && root.baris-terpilih >= 0;
+                enabled: !root.sibuk && root.jumlah-terpilih > 0;
                 activated => { root.hapus-terpilih(); }
+            }
+            MenuItem {
+                title: @tr("Select all");
+                enabled: root.jumlah-berkas > 0;
+                activated => { root.pilih-semua(); }
             }
             MenuItem {
                 title: @tr("Clear list");
@@ -273,18 +282,22 @@ export component AppWindow inherits Window {
             if (root.ada-dialog) {
                 return reject;
             }
-            if (e.text == Key.Delete && !root.sibuk && root.baris-terpilih >= 0) {
+            if (e.text == Key.Delete && !root.sibuk && root.jumlah-terpilih > 0) {
                 root.hapus-terpilih();
                 return accept;
             }
             if (e.text == Key.UpArrow && root.baris-terpilih > 0) {
                 root.baris-terpilih -= 1;
-                root.baris-dipilih(root.baris-terpilih);
+                root.baris-dipilih(root.baris-terpilih, false, e.modifiers.shift);
                 return accept;
             }
             if (e.text == Key.DownArrow && root.baris-terpilih < root.jumlah-berkas - 1) {
                 root.baris-terpilih += 1;
-                root.baris-dipilih(root.baris-terpilih);
+                root.baris-dipilih(root.baris-terpilih, false, e.modifiers.shift);
+                return accept;
+            }
+            if (e.modifiers.control && (e.text == "a" || e.text == "A") && root.jumlah-berkas > 0) {
+                root.pilih-semua();
                 return accept;
             }
             if (e.modifiers.control && (e.text == "o" || e.text == "O") && !root.sibuk) {
@@ -327,7 +340,7 @@ export component AppWindow inherits Window {
                 TombolIkon {
                     ikon: Ikon.hapus;
                     tip: @tr("Remove selected") + "  (Del)";
-                    aktif: !root.sibuk && root.baris-terpilih >= 0;
+                    aktif: !root.sibuk && root.jumlah-terpilih > 0;
                     clicked => { root.hapus-terpilih(); }
                     hover(h) => { root.tampilkan-tip(h, self.tip, self.absolute-position.x, self.absolute-position.y + self.height); }
                 }
@@ -362,7 +375,7 @@ export component AppWindow inherits Window {
                 }
                 Rectangle { horizontal-stretch: 1; }
                 Text {
-                    text: @tr("{} files", root.jumlah-berkas);
+                    text: root.jumlah-terpilih > 1 ? @tr("{} files · {} selected", root.jumlah-berkas, root.jumlah-terpilih) : @tr("{} files", root.jumlah-berkas);
                     vertical-alignment: center;
                     font-size: 12px;
                     color: Palette.foreground;
@@ -390,10 +403,11 @@ export component AppWindow inherits Window {
                             judul: [@tr("Name"), @tr("Size"), @tr("Resolution"), @tr("Saved"), @tr("Status")];
                             baris: root.baris;
                             terpilih <=> root.baris-terpilih;
+                            seleksi: root.seleksi;
                             urutkan(k, naik) => { root.urutkan(k, naik); }
-                            dipilih(i) => {
+                            dipilih(i, ctrl, shift) => {
                                 utama.focus();
-                                root.baris-dipilih(i);
+                                root.baris-dipilih(i, ctrl, shift);
                             }
                             klik-ganda(i) => { root.buka-hasil(); }
                             tip(t, x, y) => { root.tampilkan-tip(t != "", t, x, y); }

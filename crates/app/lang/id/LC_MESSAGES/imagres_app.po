@@ -71,6 +71,12 @@ msgstr "Buka hasil"
 msgid "{} files"
 msgstr "{} berkas"
 
+msgid "{} files · {} selected"
+msgstr "{} berkas · {} dipilih"
+
+msgid "Select all"
+msgstr "Pilih semua"
+
 # --- Tabel ---
 msgid "Name"
 msgstr "Nama"

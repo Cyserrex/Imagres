@@ -27,6 +27,7 @@ use crate::pembaruan::{self, Rilis};
 use crate::pengaturan::{self, Pengaturan, UkuranJendela};
 use crate::peta_ui::{impor_dari_ui, impor_ke_ui, panel_dari_ui, panel_ke_ui, pref_dari_ui, pref_ke_ui};
 use crate::pratinjau_ui::{self, HasilPratinjau};
+use crate::seleksi::Seleksi;
 use crate::terjemah::{atur_bahasa, tr, trf};
 use crate::AppWindow;
 
@@ -71,6 +72,9 @@ pub struct Aplikasi {
     ui: slint::Weak<AppWindow>,
     daftar: RefCell<Daftar>,
     baris: Rc<VecModel<ModelRc<StandardListViewItem>>>,
+    seleksi: RefCell<Seleksi>,
+    /// Penanda terpilih per baris, sejajar dengan `baris`.
+    penanda: Rc<VecModel<bool>>,
     pengaturan: RefCell<Pengaturan>,
     jalur_pengaturan: Option<PathBuf>,
     batch: RefCell<Option<Batch>>,
@@ -109,6 +113,8 @@ pub fn jalankan() -> Result<(), slint::PlatformError> {
         ui: ui.as_weak(),
         daftar: RefCell::new(Daftar::default()),
         baris: Rc::new(VecModel::default()),
+        seleksi: RefCell::new(Seleksi::default()),
+        penanda: Rc::new(VecModel::default()),
         pengaturan: RefCell::new(p),
         jalur_pengaturan,
         batch: RefCell::new(None),
@@ -194,6 +200,7 @@ impl Aplikasi {
         ui.set_versi(ss(VERSI));
         ui.set_cpu_maks(pengaturan::jumlah_cpu() as i32);
         ui.set_baris(ModelRc::from(self.baris.clone()));
+        ui.set_seleksi(ModelRc::from(self.penanda.clone()));
         {
             let p = self.pengaturan.borrow();
             ui.set_opsi(ke_ui(&p.opsi, &p.ingatan));
@@ -235,7 +242,7 @@ impl Aplikasi {
             match cek_regex(&pola) {
                 Ok(()) => SharedString::new(),
                 Err(e) => {
-                    let rinci = e.0.trim_start_matches("Regex tidak valid: ").lines().last().unwrap_or("").trim().to_owned();
+                    let rinci = e.0.trim_start_matches("Invalid regular expression: ").lines().last().unwrap_or("").trim().to_owned();
                     ss(trf("Invalid regular expression: {0}", &[&rinci]))
                 }
             }
@@ -245,7 +252,8 @@ impl Aplikasi {
         ui.on_buka_hasil(|| dengan_app(|a| a.buka_hasil()));
         ui.on_tampilkan_di_folder(|| dengan_app(|a| a.tampilkan_di_folder()));
         ui.on_urutkan(|kolom, naik| dengan_app(|a| a.urutkan(kolom, naik)));
-        ui.on_baris_dipilih(|_| dengan_app(|a| a.pilihan_berubah()));
+        ui.on_baris_dipilih(|i, ctrl, shift| dengan_app(|a| a.baris_diklik(i, ctrl, shift)));
+        ui.on_pilih_semua(|| dengan_app(|a| a.pilih_semua()));
 
         // --- opsi & pengaturan ---
         ui.on_opsi_berubah(|| dengan_app(|a| a.opsi_berubah()));
@@ -582,8 +590,12 @@ impl Aplikasi {
         }
         if ui.get_baris_terpilih() < 0 && ditambah > 0 {
             ui.set_baris_terpilih(0);
+            if let Some(id) = self.daftar.borrow().ambil(0).map(|b| b.id) {
+                self.seleksi.borrow_mut().pilih_satu(id);
+            }
             self.pilihan_berubah();
         }
+        self.segarkan_seleksi();
         self.jadwalkan_simpan();
     }
 
@@ -604,8 +616,43 @@ impl Aplikasi {
     }
 
     fn bangun_ulang_baris(&self) {
-        let d = self.daftar.borrow();
-        self.baris.set_vec(d.butir().iter().map(baris_tabel).collect::<Vec<_>>());
+        {
+            let d = self.daftar.borrow();
+            self.baris.set_vec(d.butir().iter().map(baris_tabel).collect::<Vec<_>>());
+        }
+        self.segarkan_seleksi();
+    }
+
+    /// Selaraskan penanda baris dan jumlah terpilih dengan isi daftar.
+    fn segarkan_seleksi(&self) {
+        let urutan = self.daftar.borrow().semua_id();
+        let mut s = self.seleksi.borrow_mut();
+        s.rapikan(&urutan);
+        self.penanda.set_vec(s.penanda(&urutan));
+        self.ui().set_jumlah_terpilih(s.jumlah() as i32);
+    }
+
+    fn baris_diklik(self: &Rc<Self>, i: i32, ctrl: bool, shift: bool) {
+        if i < 0 {
+            return;
+        }
+        let urutan = self.daftar.borrow().semua_id();
+        self.seleksi.borrow_mut().klik(&urutan, i as usize, ctrl, shift);
+        self.segarkan_seleksi();
+        self.pilihan_berubah();
+    }
+
+    fn pilih_semua(self: &Rc<Self>) {
+        let urutan = self.daftar.borrow().semua_id();
+        if urutan.is_empty() {
+            return;
+        }
+        self.seleksi.borrow_mut().pilih_semua(&urutan);
+        if self.ui().get_baris_terpilih() < 0 {
+            self.ui().set_baris_terpilih(0);
+        }
+        self.segarkan_seleksi();
+        self.pilihan_berubah();
     }
 
     fn perbarui_baris(&self, i: usize) {
@@ -621,16 +668,26 @@ impl Aplikasi {
             return;
         }
         let ui = self.ui();
-        let i = ui.get_baris_terpilih();
-        if i < 0 {
-            return;
-        }
-        let i = i as usize;
-        if self.daftar.borrow_mut().hapus(i).is_some() {
-            self.baris.remove(i);
+        let urutan = self.daftar.borrow().semua_id();
+        let indeks = self.seleksi.borrow().indeks(&urutan);
+        let Some(&pertama) = indeks.first() else { return };
+        // Dari belakang supaya indeks yang belum dihapus tetap benar.
+        for &i in indeks.iter().rev() {
+            if self.daftar.borrow_mut().hapus(i).is_some() {
+                self.baris.remove(i);
+            }
         }
         let n = self.daftar.borrow().len();
-        ui.set_baris_terpilih(if n == 0 { -1 } else { i.min(n - 1) as i32 });
+        let fokus = if n == 0 { None } else { Some(pertama.min(n - 1)) };
+        ui.set_baris_terpilih(fokus.map_or(-1, |i| i as i32));
+        {
+            let mut s = self.seleksi.borrow_mut();
+            s.kosongkan();
+            if let Some(id) = fokus.and_then(|i| self.daftar.borrow().ambil(i).map(|b| b.id)) {
+                s.pilih_satu(id);
+            }
+        }
+        self.segarkan_seleksi();
         self.segarkan_status_umum();
         self.pilihan_berubah();
     }
@@ -641,6 +698,8 @@ impl Aplikasi {
         }
         self.daftar.borrow_mut().bersihkan();
         self.baris.set_vec(Vec::new());
+        self.seleksi.borrow_mut().kosongkan();
+        self.segarkan_seleksi();
         self.ui().set_baris_terpilih(-1);
         self.segarkan_status_umum();
         self.pilihan_berubah();

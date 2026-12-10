@@ -15,6 +15,7 @@ mod pembaruan;
 mod pengaturan;
 mod peta_ui;
 mod pratinjau_ui;
+mod seleksi;
 mod terjemah;
 
 fn main() -> Result<(), slint::PlatformError> {

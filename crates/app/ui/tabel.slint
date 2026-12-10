@@ -6,12 +6,15 @@ import { ListView, Palette } from "std-widgets.slint";
 
 export component TabelBerkas inherits Rectangle {
     in property <[[StandardListViewItem]]> baris;
+    // Baris fokus (pratinjau, buka hasil); seleksi bisa lebih dari satu baris.
     in-out property <int> terpilih: -1;
+    in property <[bool]> seleksi;
     in-out property <int> kolom-urut: -1;
     in-out property <bool> urut-naik: true;
     in property <[string]> judul;
     callback urutkan(int, bool);
-    callback dipilih(int);
+    // (indeks, ctrl, shift)
+    callback dipilih(int, bool, bool);
     callback klik-ganda(int);
     // Teks kosong = sembunyikan tooltip.
     callback tip(string, length, length);
@@ -82,11 +85,15 @@ export component TabelBerkas inherits Rectangle {
         }
         ListView {
             vertical-stretch: 1;
-            for r[i] in root.baris: Rectangle {
+            for r[i] in root.baris: baris-r := Rectangle {
                 height: root.tinggi-baris;
-                background: i == root.terpilih ? Palette.selection-background
+                property <bool> dipilih: i < root.seleksi.length && root.seleksi[i];
+                background: self.dipilih ? Palette.selection-background
                     : sentuh.has-hover ? Palette.alternate-background
                     : transparent;
+                // Baris fokus yang tidak ikut terpilih ditandai garis tipis.
+                border-width: i == root.terpilih && !self.dipilih ? 1px : 0px;
+                border-color: Palette.accent-background;
                 HorizontalLayout {
                     x: 0;
                     y: 0;
@@ -101,13 +108,15 @@ export component TabelBerkas inherits Rectangle {
                         text: c.text;
                         vertical-alignment: center;
                         overflow: elide;
-                        color: i == root.terpilih ? Palette.selection-foreground : Palette.foreground;
+                        color: baris-r.dipilih ? Palette.selection-foreground : Palette.foreground;
                     }
                 }
                 sentuh := TouchArea {
-                    clicked => {
-                        root.terpilih = i;
-                        root.dipilih(i);
+                    pointer-event(e) => {
+                        if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) {
+                            root.terpilih = i;
+                            root.dipilih(i, e.modifiers.control, e.modifiers.shift);
+                        }
                     }
                     double-clicked => {
                         root.klik-ganda(i);
