@@ -94,7 +94,9 @@ export component AppWindow inherits Window {
     in property <string> pratinjau-info-hasil;
     in property <string> pratinjau-pesan;
     in property <bool> pratinjau-dilewati;
+    // 0 berdampingan, 1 asli, 2 hasil, 3 slider pembanding
     in-out property <int> pratinjau-mode;
+    in-out property <float> batas-banding: 0.5;
     in-out property <float> zoom;
     in-out property <length> geser-x;
     in-out property <length> geser-y;
@@ -498,7 +500,7 @@ export component AppWindow inherits Window {
                                 }
                             }
                             if root.buka-pratinjau: ComboBox {
-                                model: [@tr("Side by side"), @tr("Original only"), @tr("Compressed only")];
+                                model: [@tr("Side by side"), @tr("Original only"), @tr("Compressed only"), @tr("Compare slider")];
                                 current-index <=> root.pratinjau-mode;
                                 width: 150px;
                                 height: 28px;
@@ -533,7 +535,7 @@ export component AppWindow inherits Window {
                                 height: parent.height;
                                 spacing: 6px;
                                 visible: root.pratinjau-ada;
-                                if root.pratinjau-mode != 2: VerticalLayout {
+                                if root.pratinjau-mode == 0 || root.pratinjau-mode == 1: VerticalLayout {
                                     spacing: 2px;
                                     horizontal-stretch: 1;
                                     min-width: 0px;
@@ -556,7 +558,7 @@ export component AppWindow inherits Window {
                                         height: 16px;
                                     }
                                 }
-                                if root.pratinjau-mode != 1: VerticalLayout {
+                                if root.pratinjau-mode == 0 || root.pratinjau-mode == 2: VerticalLayout {
                                     spacing: 2px;
                                     horizontal-stretch: 1;
                                     min-width: 0px;
@@ -588,6 +590,55 @@ export component AppWindow inherits Window {
                                             changed has-hover => {
                                                 root.tampilkan-tip(self.has-hover, root.pratinjau-info-hasil, info-hasil.absolute-position.x, info-hasil.absolute-position.y - 26px);
                                             }
+                                        }
+                                    }
+                                }
+                                if root.pratinjau-mode == 3: VerticalLayout {
+                                    spacing: 2px;
+                                    horizontal-stretch: 1;
+                                    min-width: 0px;
+                                    preferred-width: 100px;
+                                    Penampil {
+                                        gambar: root.pratinjau-asli;
+                                        gambar2: root.pratinjau-hasil;
+                                        banding: true;
+                                        batas <=> root.batas-banding;
+                                        label-kiri: @tr("Original");
+                                        label-kanan: @tr("Compressed");
+                                        lebar-asli: root.pratinjau-lebar;
+                                        tinggi-asli: root.pratinjau-tinggi;
+                                        zoom: root.zoom;
+                                        geser-x <=> root.geser-x;
+                                        geser-y <=> root.geser-y;
+                                        roda(d, s) => { root.zoom-roda(d, s); }
+                                        if root.pratinjau-sibuk: Spinner {
+                                            indeterminate: true;
+                                            width: 32px;
+                                            height: 32px;
+                                            x: (parent.width - self.width) / 2;
+                                            y: (parent.height - self.height) / 2;
+                                        }
+                                    }
+                                    HorizontalLayout {
+                                        spacing: 12px;
+                                        Text {
+                                            text: root.pratinjau-info-asli;
+                                            font-size: 12px;
+                                            color: Palette.foreground;
+                                            overflow: elide;
+                                            horizontal-stretch: 1;
+                                            min-width: 0px;
+                                            height: 16px;
+                                        }
+                                        Text {
+                                            text: root.pratinjau-info-hasil;
+                                            font-size: 12px;
+                                            color: root.pratinjau-dilewati ? #c27c00 : Palette.foreground;
+                                            overflow: elide;
+                                            horizontal-alignment: right;
+                                            horizontal-stretch: 1;
+                                            min-width: 0px;
+                                            height: 16px;
                                         }
                                     }
                                 }

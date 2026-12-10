@@ -191,6 +191,23 @@ export component Lapisan inherits Rectangle {
     }
 }
 
+// Label kecil di pojok penampil mode slider.
+component LabelBanding inherits Rectangle {
+    in property <string> text;
+    width: teks.preferred-width + 10px;
+    height: 20px;
+    border-radius: 4px;
+    background: #000000a0;
+    teks := Text {
+        x: 5px;
+        height: parent.height;
+        text: root.text;
+        color: white;
+        font-size: 11px;
+        vertical-alignment: center;
+    }
+}
+
 // Penampil gambar: zoom 0 = muat ke panel (tidak diperbesar), selain itu skala
 // terhadap ukuran asli. Geser dengan seret, zoom dengan roda.
 export component Penampil inherits Rectangle {
@@ -200,6 +217,13 @@ export component Penampil inherits Rectangle {
     in property <float> zoom;
     in-out property <length> geser-x;
     in-out property <length> geser-y;
+    // Mode slider: gambar2 (hasil) menutupi gambar (asli) di kanan garis batas.
+    in property <bool> banding;
+    in property <image> gambar2;
+    in-out property <float> batas: 0.5;
+    in property <string> label-kiri;
+    in property <string> label-kanan;
+    property <length> x-batas: root.width * max(0, min(1, root.batas));
     out property <float> skala: root.zoom <= 0 ? min(1.0, root.skala-muat) : root.zoom;
     property <float> skala-muat: min(root.width / (max(root.lebar-asli, 1) * 1px), root.height / (max(root.tinggi-asli, 1) * 1px));
     property <length> awal-x;
@@ -242,6 +266,85 @@ export component Penampil inherits Rectangle {
         scroll-event(e) => {
             root.roda(e.delta-y / 1px, root.skala);
             accept
+        }
+    }
+
+    if root.banding: Rectangle {
+        x: root.x-batas;
+        y: 0;
+        width: root.width - root.x-batas;
+        height: root.height;
+        clip: true;
+        background: Palette.alternate-background;
+        // Posisi sama persis dengan gambar asli, dikurangi pergeseran kotak potong.
+        Image {
+            source: root.gambar2;
+            image-fit: fill;
+            width: max(root.lebar-asli, 1) * 1px * root.skala;
+            height: max(root.tinggi-asli, 1) * 1px * root.skala;
+            x: (root.width - self.width) / 2 + root.geser-x - root.x-batas;
+            y: (root.height - self.height) / 2 + root.geser-y;
+        }
+    }
+
+    if root.banding: LabelBanding {
+        x: 6px;
+        y: 6px;
+        text: root.label-kiri;
+    }
+    if root.banding: LabelBanding {
+        x: root.width - self.width - 6px;
+        y: 6px;
+        text: root.label-kanan;
+    }
+
+    if root.banding: Rectangle {
+        x: root.x-batas - 8px;
+        y: 0;
+        width: 16px;
+        height: root.height;
+        Rectangle {
+            x: 7px;
+            width: 2px;
+            height: 100%;
+            background: white;
+            drop-shadow-blur: 3px;
+            drop-shadow-color: #00000080;
+        }
+        Rectangle {
+            x: 0;
+            y: (parent.height - self.height) / 2;
+            width: 16px;
+            height: 28px;
+            border-radius: 8px;
+            background: white;
+            drop-shadow-blur: 4px;
+            drop-shadow-color: #00000080;
+            Path {
+                x: 2px;
+                y: 8px;
+                width: 12px;
+                height: 12px;
+                viewbox-width: 12;
+                viewbox-height: 12;
+                commands: "M 4 3 L 1.5 6 L 4 9 M 8 3 L 10.5 6 L 8 9";
+                stroke: #404040;
+                stroke-width: 1.4px;
+                fill: transparent;
+            }
+        }
+        geser-batas := TouchArea {
+            mouse-cursor: MouseCursor.ew-resize;
+            moved => {
+                if (self.pressed) {
+                    root.batas = max(0, min(1, (parent.x + self.mouse-x) / root.width));
+                }
+            }
+            double-clicked => { root.batas = 0.5; }
+            scroll-event(e) => {
+                root.roda(e.delta-y / 1px, root.skala);
+                accept
+            }
         }
     }
 }
