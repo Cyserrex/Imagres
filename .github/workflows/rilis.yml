@@ -5,7 +5,11 @@ name: Rust
 #   - workspace sudah punya minimal satu target binary (exe) untuk dilampirkan.
 # Bila bin "Imagres" (GUI) ada, installer Imagres-<versi>-Setup.exe (installer/imagres.iss)
 # ikut dibuat dan dilampirkan; SHA256SUMS.txt mencakup semua aset termasuk installer.
-# Jadi cara merilis = naikkan versi di Cargo.toml lalu push ke main.
+# Catatan rilis = bagian "## <versi>" di CHANGELOG.md (bahasa Inggris, tampil juga di
+# dialog pembaruan aplikasi); tanpa bagian itu rilis dihentikan sebelum build.
+# Jadi cara merilis = tulis bagian CHANGELOG.md, naikkan versi di Cargo.toml, push ke main.
+# CHANGELOG.md sengaja TIDAK di paths-ignore: push yang hanya menambah bagian yang
+# terlupa harus tetap menjalankan rilis.
 on:
   push:
     branches: [main]
@@ -74,6 +78,12 @@ jobs:
           elseif ($adaTag) { "Tag $tag sudah ada: naikkan versi di Cargo.toml untuk merilis." }
           elseif ($bin.Count -eq 0) { Write-Output "::notice::Versi $versi belum dirilis karena workspace belum punya target binary (exe)." }
           else { $terbit = $true; "Akan merilis $tag dengan: $($bin -join ', ')" }
+
+          # Catatan rilis diperiksa sekarang, bukan sesudah build release yang lama.
+          if ($terbit) {
+            & ./.github/skrip/catatan-rilis.ps1 -Versi $versi -Keluar (Join-Path $env:RUNNER_TEMP 'catatan-rilis.md')
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+          }
 
           # Installer hanya dibuat bila GUI (bin "Imagres") ada; tanpa GUI, exe tetap dirilis.
           $installer = $terbit -and ($bin -ccontains 'Imagres')
@@ -154,7 +164,10 @@ jobs:
           $versi = '${{ steps.rilis.outputs.versi }}'
           $tag = '${{ steps.rilis.outputs.tag }}'
           $aset = @(Get-ChildItem dist -File | ForEach-Object { $_.FullName })
-          $argumen = @('release', 'create', $tag) + $aset + @('--target', '${{ github.sha }}', '--title', "Imagres $versi", '--generate-notes')
+          # Isi --notes-file (dari CHANGELOG.md) ditaruh GitHub di depan catatan otomatis,
+          # yang tetap berisi tautan "Full Changelog".
+          $catatan = Join-Path $env:RUNNER_TEMP 'catatan-rilis.md'
+          $argumen = @('release', 'create', $tag) + $aset + @('--target', '${{ github.sha }}', '--title', "Imagres $versi", '--notes-file', $catatan, '--generate-notes')
           # Rilis biasa + Latest (tampil di sidebar GitHub). Pre-release hanya untuk versi
           # berlabel pre-release semver, mis. 0.2.0-beta.1.
           if ($versi -match '-') { $argumen += '--prerelease' } else { $argumen += '--latest' }

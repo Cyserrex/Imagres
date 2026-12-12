@@ -1342,7 +1342,7 @@ impl Aplikasi {
             Ok(Some(r)) => {
                 ui.set_pembaruan_versi(ss(&r.versi));
                 ui.set_pembaruan_judul(ss(if r.judul.is_empty() { &r.tag } else { &r.judul }));
-                ui.set_pembaruan_catatan(ss(&r.catatan));
+                ui.set_pembaruan_catatan(ss(pembaruan::teks_catatan(&r.catatan)));
                 ui.set_pembaruan_prarilis(r.prarilis);
                 ui.set_pembaruan_pesan(SharedString::new());
                 ui.set_pembaruan_sibuk(false);
