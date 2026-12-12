@@ -266,11 +266,15 @@ impl Encoder<'_> {
             let bahan = jpegli_enc::Bahan::baru(self.isi, &params)?;
             // CMYK/YCCK tidak ditangani jpegli: pakai mozjpeg di bawah.
             if let Some(bahan) = bahan {
-                return match maks {
-                    None => bahan.encode(params.jpeg.quality, params.jpeg.chroma_subsampling, &params),
-                    Some(m) if !self.turunan && self.isi.len() <= m => Ok((self.isi.to_vec(), false)),
-                    Some(m) => bahan.encode_maks(m, params.jpeg.chroma_subsampling, &params, self.batal),
+                let Some(m) = maks else {
+                    return bahan.encode(params.jpeg.quality, params.jpeg.chroma_subsampling, &params);
                 };
+                if !self.turunan && self.isi.len() <= m {
+                    if let Some(asli) = self.asli_apa_adanya(&params) {
+                        return Ok((asli, false));
+                    }
+                }
+                return bahan.encode_maks(m, params.jpeg.chroma_subsampling, &params, self.batal);
             }
         }
         let Some(maks) = maks else { return self.caesium(params) };
@@ -291,13 +295,71 @@ impl Encoder<'_> {
         // Berkas antara buatan mesin belum dirapatkan, jadi tetap dikompres.
         let selesai = if self.masukan == self.keluaran { bawah_batas && !self.turunan } else { sumber.len() <= maks };
         if params.width == 0 && params.height == 0 && selesai {
-            return Ok((sumber, false));
+            if self.masukan != self.keluaran {
+                return Ok((sumber, false));
+            }
+            // Metadata yang tidak bisa dibuang tanpa encode: kompres biasa di bawah.
+            if let Some(asli) = self.asli_apa_adanya(&params) {
+                return Ok((asli, false));
+            }
         }
         let sekali = |mut p: CSParameters| {
             caesium::compress_to_size_in_memory(sumber.clone(), &mut p, maks, true).map_err(|e| galat(e.message))
         };
         dengan_fallback(params, sekali)
     }
+
+    /// Berkas pengguna apa adanya, tetapi tanpa metadata bila pengguna
+    /// membuangnya (GPS saja diurus di akhir `proses_dalam`). `None` = metadata
+    /// tidak bisa dibuang tanpa encode ulang.
+    fn asli_apa_adanya(&self, params: &CSParameters) -> Option<Vec<u8>> {
+        if params.keep_metadata {
+            return Some(self.isi.to_vec());
+        }
+        buang_metadata(self.isi, self.masukan, *params).ok()
+    }
+}
+
+/// Isi berkas asli tanpa metadata. JPEG/PNG/WebP: segmen metadata dibuang,
+/// data gambar tidak disentuh. TIFF: ditulis ulang oleh libcaesium (selalu
+/// tanpa kehilangan untuk TIFF, dan tidak pernah membawa metadata).
+pub(crate) fn buang_metadata(isi: &[u8], format: FormatKeluaran, mut p: CSParameters) -> Result<Vec<u8>, Galat> {
+    if format == FormatKeluaran::Tiff {
+        (p.width, p.height) = (0, 0);
+        p.keep_metadata = false;
+        return Ok(caesium_sekali(isi, format, format, p)?.0);
+    }
+    crate::metadata::buang(isi, format).ok_or_else(|| galat("Unrecognized file structure"))
+}
+
+/// Isi yang ditulis bila berkas ASLI dipakai sebagai hasil (hasil kompresi
+/// tidak lebih kecil). Pilihan metadata pengguna tetap berlaku: dibuang
+/// seluruhnya, atau lokasi GPS saja. `None` = berkas asli apa adanya.
+pub(crate) fn versi_asli(
+    isi: &[u8],
+    format: FormatKeluaran,
+    opsi: &Opsi,
+    params: CSParameters,
+    peringatan: &mut Vec<String>,
+) -> Option<Vec<u8>> {
+    let hapus_gps = |isi: &[u8]| {
+        let mut v = isi.to_vec();
+        crate::gps::hapus_gps(&mut v).then_some(v)
+    };
+    if !opsi.pertahankan_metadata {
+        return match buang_metadata(isi, format, params) {
+            Ok(b) => (b != isi).then_some(b),
+            Err(g) => {
+                // Lebih baik berkas asli dengan lokasi terbuang daripada utuh.
+                peringatan.push(format!("{}: {g}", crate::pesan::GAGAL_BUANG_METADATA));
+                hapus_gps(isi)
+            }
+        };
+    }
+    if opsi.hapus_gps {
+        return hapus_gps(isi);
+    }
+    None
 }
 
 pub(crate) fn caesium_sekali(

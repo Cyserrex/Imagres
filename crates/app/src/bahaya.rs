@@ -1,15 +1,17 @@
 //! Aturan konfirmasi untuk kombinasi opsi yang merusak berkas asli.
 //!
 //! - `TimpaAsli`: hasil akan ditulis ke jalur berkas asli (folder sama, tanpa
-//!   akhiran, ekstensi sama).
+//!   akhiran, ekstensi sama). Jalur dibandingkan oleh inti setelah
+//!   di-canonicalize, jadi folder keluaran yang diketik `D:/foto`, `D:\foto\.`
+//!   atau lewat drive yang di-map tetap dikenali.
 //! - `HapusAsli`: berkas asli dihapus permanen sesudah dikompres.
 //!
 //! Konfirmasi diminta pertama kali kombinasi itu dipakai; persetujuan disimpan
 //! di pengaturan (`KonfirmasiDisetujui`) dan hilang bila pengaturan direset.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
-use imagres_inti::{folder_keluaran, NasibAsli, Opsi};
+use imagres_inti::{periksa_tujuan, NasibAsli, Opsi};
 
 use crate::pengaturan::KonfirmasiDisetujui;
 
@@ -19,30 +21,10 @@ pub enum Bahaya {
     HapusAsli,
 }
 
-fn sama_tanpa_huruf(a: &Path, b: &Path) -> bool {
-    a.to_string_lossy().trim_end_matches(['\\', '/']).to_lowercase()
-        == b.to_string_lossy().trim_end_matches(['\\', '/']).to_lowercase()
-}
-
-/// Apakah berkas `masukan` akan tertimpa hasilnya sendiri.
-pub fn akan_menimpa(masukan: &Path, opsi: &Opsi) -> bool {
-    if !opsi.akhiran.is_empty() {
-        return false;
-    }
-    let ekstensi_asli = masukan.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
-    if let Some(e) = opsi.format.ekstensi() {
-        if e != ekstensi_asli {
-            return false;
-        }
-    }
-    let Some(induk) = masukan.parent() else { return false };
-    sama_tanpa_huruf(&folder_keluaran(masukan, opsi), induk)
-}
-
 /// Semua bahaya untuk batch ini (tanpa duplikat, urutan tetap).
 pub fn periksa(opsi: &Opsi, berkas: &[PathBuf]) -> Vec<Bahaya> {
     let mut v = Vec::new();
-    if berkas.iter().any(|b| akan_menimpa(b, opsi)) {
+    if !periksa_tujuan(berkas, opsi).menimpa_asli.is_empty() {
         v.push(Bahaya::TimpaAsli);
     }
     if opsi.nasib_asli == Some(NasibAsli::Hapus) && !berkas.is_empty() {
@@ -75,7 +57,8 @@ pub fn setujui(bahaya: &[Bahaya], sudah: &mut KonfirmasiDisetujui) {
 #[cfg(test)]
 mod uji {
     use super::*;
-    use imagres_inti::FormatKeluaran;
+    use imagres_inti::{menimpa_asli as akan_menimpa, FormatKeluaran};
+    use std::path::Path;
 
     fn berkas() -> Vec<PathBuf> {
         vec![PathBuf::from(r"D:\foto\a.jpg"), PathBuf::from(r"D:\foto\sub\b.PNG")]

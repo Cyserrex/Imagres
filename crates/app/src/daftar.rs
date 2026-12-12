@@ -111,7 +111,7 @@ impl Butir {
     }
 }
 
-/// Peringatan dari inti yang dikenali diterjemahkan; sisanya apa adanya.
+/// Peringatan dan galat dari inti yang dikenali diterjemahkan; sisanya apa adanya.
 pub fn terjemahkan_peringatan(p: &str) -> String {
     if p.starts_with(pesan::NON_PROGRESIF) {
         tr("Saved as baseline JPEG (progressive encoding failed for this image)")
@@ -123,6 +123,12 @@ pub fn terjemahkan_peringatan(p: &str) -> String {
         tr("File dates could not be preserved")
     } else if p == pesan::ANIMASI_HILANG {
         tr("Only the first frame was kept (animation lost)")
+    } else if p.starts_with(pesan::GAGAL_BUANG_METADATA) {
+        tr("Metadata could not be removed from the original copy; only the GPS location was removed")
+    } else if let Some(sisa) = p.strip_prefix(pesan::BENTROK_TUJUAN) {
+        format!("{}{sisa}", tr("Another file in this batch would be written to the same output file"))
+    } else if let Some(sisa) = p.strip_prefix(pesan::BENTROK_MASUKAN) {
+        format!("{}{sisa}", tr("The result would overwrite another file in this batch"))
     } else {
         p.to_owned()
     }
@@ -187,7 +193,7 @@ pub fn teks_status(s: &StatusButir) -> String {
         StatusButir::Antre => tr("Queued"),
         StatusButir::Terkompres(h) => dengan_peringatan(tr("Compressed"), h),
         StatusButir::Dilewati(h) => dengan_peringatan(tr("Skipped: result was not smaller"), h),
-        StatusButir::Gagal(g) => trf("Error: {0}", &[g]),
+        StatusButir::Gagal(g) => trf("Error: {0}", &[&terjemahkan_peringatan(g)]),
         StatusButir::Dibatalkan => tr("Cancelled"),
     }
 }

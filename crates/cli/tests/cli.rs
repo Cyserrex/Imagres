@@ -100,6 +100,49 @@ fn folder_sama_tanpa_akhiran_butuh_overwrite() {
 }
 
 #[test]
+fn bentuk_lain_folder_masukan_tetap_butuh_overwrite() {
+    let s = sandbox();
+    tulis_jpeg(&s.masuk.join("a.jpg"), 300, 200);
+    // Garis miring biasa dan `.` di ujung: dulu lolos karena dibandingkan sebagai teks.
+    let lain = format!("{}/.", s.masuk.to_string_lossy().replace('\\', "/"));
+    cli().arg("-o").arg(&lain).arg(&s.masuk).assert().code(2).stderr(predicate::str::contains("--overwrite"));
+    assert_eq!(isi(&s.masuk), vec!["a.jpg"]);
+}
+
+#[test]
+fn dua_berkas_ke_satu_jalur_hasil_ditolak() {
+    let s = sandbox();
+    tulis_jpeg(&s.masuk.join("x/foto.jpg"), 300, 200);
+    tulis_jpeg(&s.masuk.join("y/foto.jpg"), 320, 240);
+    let sebelum = isi(&s.masuk);
+    cli()
+        .args(["-r", "--move-original", "delete", "-o"])
+        .arg(&s.keluar)
+        .arg(&s.masuk)
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains("conflicting output paths"));
+    assert_eq!(isi(&s.masuk), sebelum, "berkas asli tidak boleh tersentuh");
+    assert!(!s.keluar.exists());
+
+    // Dengan --keep-structure jalurnya berbeda: boleh.
+    cli().args(["-r", "--keep-structure", "-o"]).arg(&s.keluar).arg(&s.masuk).assert().success();
+    assert_eq!(isi(&s.keluar), vec!["x/foto.jpg", "y/foto.jpg"]);
+
+    // Dua format ke satu nama lewat konversi.
+    let t = sandbox();
+    tulis_jpeg(&t.masuk.join("a.jpg"), 300, 200);
+    tulis_png(&t.masuk.join("a.png"), 300, 200);
+    cli()
+        .args(["--format", "webp", "-o"])
+        .arg(&t.keluar)
+        .arg(&t.masuk)
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains("would both be written to"));
+}
+
+#[test]
 fn folder_rekursif_dan_struktur() {
     let s = sandbox();
     tulis_jpeg(&s.masuk.join("a.jpg"), 600, 400);

@@ -347,3 +347,158 @@ fn pratinjau_konversi_dan_mode_ukuran() {
     let p = pratinjau(&asli, &opsi).unwrap();
     assert!(p.ukuran_hasil() <= batas, "{} > {batas}", p.ukuran_hasil());
 }
+
+// ---------------------------------------------------------------------------
+// Bentrok jalur tujuan, salinan asli, dan metadata
+
+/// EXIF (TIFF LE): Make="Imagres" di IFD0 + GPS IFD berisi GPSLatitudeRef="S".
+fn exif_gps() -> Vec<u8> {
+    let mut t = b"II*\0".to_vec();
+    t.extend_from_slice(&8u32.to_le_bytes());
+    t.extend_from_slice(&2u16.to_le_bytes());
+    // Make ASCII 8 -> data di 38
+    t.extend_from_slice(&0x010Fu16.to_le_bytes());
+    t.extend_from_slice(&2u16.to_le_bytes());
+    t.extend_from_slice(&8u32.to_le_bytes());
+    t.extend_from_slice(&38u32.to_le_bytes());
+    // GPS IFD di 46
+    t.extend_from_slice(&0x8825u16.to_le_bytes());
+    t.extend_from_slice(&4u16.to_le_bytes());
+    t.extend_from_slice(&1u32.to_le_bytes());
+    t.extend_from_slice(&46u32.to_le_bytes());
+    t.extend_from_slice(&0u32.to_le_bytes());
+    t.extend_from_slice(b"Imagres\0");
+    t.extend_from_slice(&1u16.to_le_bytes());
+    t.extend_from_slice(&1u16.to_le_bytes()); // GPSLatitudeRef ASCII 2
+    t.extend_from_slice(&2u16.to_le_bytes());
+    t.extend_from_slice(&2u32.to_le_bytes());
+    t.extend_from_slice(b"S\0\0\0");
+    t.extend_from_slice(&0u32.to_le_bytes());
+    t
+}
+
+/// JPEG kualitas rendah (dikompres ulang pasti lebih besar) dengan EXIF + GPS.
+fn tulis_jpeg_gps(jalur: &Path) {
+    let mut jpg = Vec::new();
+    JpegEncoder::new_with_quality(&mut jpg, 20).encode_image(&gambar(400, 300)).unwrap();
+    let mut seg = b"Exif\0\0".to_vec();
+    seg.extend_from_slice(&exif_gps());
+    let mut b = jpg[..2].to_vec();
+    b.extend_from_slice(&[0xFF, 0xE1]);
+    b.extend_from_slice(&((seg.len() + 2) as u16).to_be_bytes());
+    b.extend_from_slice(&seg);
+    b.extend_from_slice(&jpg[2..]);
+    fs::write(jalur, b).unwrap();
+}
+
+/// Semua medan EXIF berkas (kosong bila tidak ada EXIF).
+fn medan_exif(jalur: &Path) -> Vec<exif::Tag> {
+    let f = File::open(jalur).unwrap();
+    match exif::Reader::new().read_from_container(&mut std::io::BufReader::new(f)) {
+        Ok(r) => r.fields().map(|f| f.tag).collect(),
+        Err(_) => Vec::new(),
+    }
+}
+
+fn piksel(jalur: &Path) -> Vec<u8> {
+    image::open(jalur).unwrap().to_rgb8().into_raw()
+}
+
+#[test]
+fn nama_sama_dari_dua_folder_tidak_dikerjakan_dan_asli_utuh() {
+    let s = sandbox();
+    let (x, y) = (s.masuk.join("x"), s.masuk.join("y"));
+    fs::create_dir_all(&x).unwrap();
+    fs::create_dir_all(&y).unwrap();
+    tulis_jpeg(&x.join("foto.jpg"), 300, 200, 95);
+    tulis_jpeg(&y.join("foto.jpg"), 320, 240, 95);
+    tulis_jpeg(&y.join("lain.jpg"), 320, 240, 95);
+    let berkas = vec![x.join("foto.jpg"), y.join("foto.jpg"), y.join("lain.jpg")];
+
+    // Sebelumnya: satu hasil tersisa, kedua foto.jpg asli terhapus permanen.
+    let opsi = Opsi { nasib_asli: Some(NasibAsli::Hapus), ..opsi_ke(&s.keluar) };
+    let hasil = kompres_banyak(&berkas, &opsi, &AtomicBool::new(false), |_, _| {});
+
+    for h in &hasil[..2] {
+        match h {
+            HasilBatch::Gagal(g) => assert!(g.0.starts_with(pesan::BENTROK_TUJUAN), "{g}"),
+            lain => panic!("seharusnya gagal: {lain:?}"),
+        }
+    }
+    assert!(matches!(hasil[2], HasilBatch::Selesai(_)));
+    assert!(berkas[0].exists() && berkas[1].exists(), "berkas asli yang bentrok tidak boleh disentuh");
+    assert!(!berkas[2].exists(), "berkas tanpa bentrok tetap diproses (asli dihapus)");
+    assert_eq!(isi_folder(&s.keluar), vec!["lain.jpg"]);
+}
+
+#[test]
+fn buang_metadata_berlaku_juga_untuk_salinan_asli() {
+    let s = sandbox();
+    let asli = s.masuk.join("foto.jpg");
+    tulis_jpeg_gps(&asli);
+    assert!(medan_exif(&asli).contains(&exif::Tag::GPSLatitudeRef));
+
+    let opsi = Opsi { pertahankan_metadata: false, jpeg_kualitas: 100, ..opsi_ke(&s.keluar) };
+    let h = kompres_satu(&asli, &opsi).unwrap();
+
+    assert_eq!(h.status, Status::Dilewati);
+    assert!(medan_exif(&h.jalur_hasil).is_empty(), "{:?}", medan_exif(&h.jalur_hasil));
+    // Data gambar tidak di-encode ulang.
+    assert_eq!(piksel(&h.jalur_hasil), piksel(&asli));
+    assert!(h.ukuran_hasil < h.ukuran_asli);
+}
+
+#[test]
+fn buang_metadata_saat_sudah_di_bawah_batas_ukuran() {
+    let s = sandbox();
+    let asli = s.masuk.join("foto.jpg");
+    tulis_jpeg_gps(&asli);
+
+    for encoder in [EncoderJpeg::Mozjpeg, EncoderJpeg::Jpegli] {
+        let opsi = Opsi {
+            pertahankan_metadata: false,
+            jpeg_encoder: encoder,
+            mode: ModeKompresi::UkuranMaks { nilai: 5, satuan: SatuanUkuranMaks::Mb },
+            ..opsi_ke(&s.keluar)
+        };
+        let h = kompres_satu(&asli, &opsi).unwrap();
+        assert!(medan_exif(&h.jalur_hasil).is_empty(), "{encoder:?}: {:?}", medan_exif(&h.jalur_hasil));
+        assert_eq!(piksel(&h.jalur_hasil), piksel(&asli), "{encoder:?}");
+    }
+}
+
+#[test]
+fn hapus_gps_pada_salinan_asli_tetap_bawa_exif_lain() {
+    let s = sandbox();
+    let asli = s.masuk.join("foto.jpg");
+    tulis_jpeg_gps(&asli);
+
+    let opsi = Opsi { hapus_gps: true, jpeg_kualitas: 100, ..opsi_ke(&s.keluar) };
+    let h = kompres_satu(&asli, &opsi).unwrap();
+
+    assert_eq!(h.status, Status::Dilewati);
+    let medan = medan_exif(&h.jalur_hasil);
+    assert!(medan.contains(&exif::Tag::Make) && !medan.contains(&exif::Tag::GPSLatitudeRef), "{medan:?}");
+}
+
+#[test]
+fn hasil_lama_di_tujuan_tidak_dilaporkan_sebagai_hasil() {
+    let s = sandbox();
+    let asli = s.masuk.join("kecil.jpg");
+    tulis_jpeg(&asli, 400, 300, 20);
+
+    // Jalan pertama: diperkecil.
+    let kecil = Opsi {
+        resize: Some(OpsiResize { mode: Resize::SisiPanjang(100), jangan_perbesar: false }),
+        ..opsi_ke(&s.keluar)
+    };
+    let h = kompres_satu(&asli, &kecil).unwrap();
+    assert_eq!(h.dimensi_hasil, Some((100, 75)));
+
+    // Jalan kedua tanpa resize, hasilnya lebih besar: salinan asli menggantikan
+    // hasil lama (dulu hasil 100x75 dibiarkan dan dilaporkan sebagai hasil).
+    let h = kompres_satu(&asli, &Opsi { jpeg_kualitas: 100, ..opsi_ke(&s.keluar) }).unwrap();
+    assert_eq!(h.status, Status::Dilewati);
+    assert_eq!(h.dimensi_hasil, Some((400, 300)));
+    assert_eq!(fs::read(&h.jalur_hasil).unwrap(), fs::read(&asli).unwrap());
+}

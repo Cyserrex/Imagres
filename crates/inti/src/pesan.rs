@@ -12,3 +12,10 @@ pub fn non_progresif() -> String {
 }
 
 pub const ANIMASI_HILANG: &str = "Only the first frame was kept: the animation cannot be preserved with these options";
+
+/// Galat bentrok jalur tujuan (lihat `tujuan::Bentrok`).
+pub const BENTROK_TUJUAN: &str = "Another file in this batch would be written to the same output file";
+pub const BENTROK_MASUKAN: &str = "The result would overwrite another file in this batch";
+
+/// Berkas asli dipakai apa adanya, tetapi metadatanya tidak bisa dibuang.
+pub const GAGAL_BUANG_METADATA: &str = "Could not remove metadata from the original file; only the GPS location was removed";

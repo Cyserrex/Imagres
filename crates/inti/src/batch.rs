@@ -8,6 +8,7 @@ use rayon::prelude::*;
 
 use crate::kompres::{kompres_satu_batal, Galat, Hasil};
 use crate::opsi::Opsi;
+use crate::tujuan::periksa_tujuan;
 
 /// Hasil satu berkas dalam batch.
 #[derive(Debug)]
@@ -25,11 +26,17 @@ pub fn kompres_banyak<F>(berkas: &[PathBuf], opsi: &Opsi, batal: &AtomicBool, ka
 where
     F: Fn(usize, &HasilBatch) + Sync,
 {
+    // Berkas yang jalur tujuannya bentrok tidak dikerjakan sama sekali: tanpa
+    // ini hasil satu berkas menimpa hasil berkas lain, lalu kedua aslinya
+    // dipindah/dihapus (lihat tujuan.rs).
+    let pemeriksaan = periksa_tujuan(berkas, opsi);
     berkas
         .par_iter()
         .enumerate()
         .map(|(i, jalur)| {
-            let hasil = if batal.load(Ordering::Relaxed) {
+            let hasil = if let Some(b) = &pemeriksaan.bentrok[i] {
+                HasilBatch::Gagal(Galat(b.pesan()))
+            } else if batal.load(Ordering::Relaxed) {
                 HasilBatch::Dibatalkan
             } else {
                 match kompres_satu_batal(jalur, opsi, batal) {

@@ -668,3 +668,13 @@ msgstr "sebelum Zopfli"
 
 msgid "Only the first frame was kept (animation lost)"
 msgstr "Hanya bingkai pertama yang disimpan (animasi hilang)"
+
+# --- Pemeriksaan jalur tujuan dan metadata salinan asli ---
+msgid "Another file in this batch would be written to the same output file"
+msgstr "Berkas lain di batch ini akan ditulis ke berkas hasil yang sama"
+
+msgid "The result would overwrite another file in this batch"
+msgstr "Hasilnya akan menimpa berkas lain yang juga ada di batch ini"
+
+msgid "Metadata could not be removed from the original copy; only the GPS location was removed"
+msgstr "Metadata salinan berkas asli tidak bisa dibuang; hanya lokasi GPS yang dibuang"

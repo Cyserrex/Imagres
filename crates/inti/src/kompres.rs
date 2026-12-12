@@ -14,6 +14,8 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 use std::time::SystemTime;
 
+use tempfile::TempPath;
+
 use image::metadata::Orientation;
 use image::{ImageDecoder, ImageFormat, ImageReader};
 use caesium::parameters::{ChromaSubsampling, CSParameters, TiffCompression, TiffDeflateLevel};
@@ -23,6 +25,7 @@ use crate::opsi::{
     ChromaJpeg, FormatKeluaran, LevelDeflateTiff, MetodeTiff, NasibAsli, Opsi,
 };
 use crate::mesin;
+use crate::tujuan::{self, folder_keluaran};
 use crate::resize::{self, UkuranAsli};
 use crate::visual::InfoVisual;
 
@@ -110,17 +113,13 @@ pub fn kompres_satu_batal(masukan: &Path, opsi: &Opsi, batal: &AtomicBool) -> Re
         f => f != format_masukan,
     };
 
-    let ekstensi_asli = masukan.extension().map(|e| e.to_string_lossy().into_owned()).unwrap_or_default();
-    let ekstensi_keluaran = opsi.format.ekstensi().map(str::to_owned).unwrap_or_else(|| ekstensi_asli.clone());
-    let stem = masukan.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-    let nama_keluaran = gabung_nama(&stem, &opsi.akhiran, &ekstensi_keluaran);
-    let nama_ekstensi_asli = gabung_nama(&stem, &opsi.akhiran, &ekstensi_asli);
-
     let folder = folder_keluaran(masukan, opsi);
     fs::create_dir_all(&folder).map_err(|e| galat_io("Cannot create output folder", &folder, e))?;
-    let mut jalur_keluaran = folder.join(&nama_keluaran);
+    let mut jalur_keluaran = folder.join(tujuan::nama_hasil(masukan, opsi));
 
     // Berkas temp di folder keluaran: rename ke tujuan nanti tetap satu volume.
+    let stem = masukan.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    let ekstensi_keluaran = jalur_keluaran.extension().map(|e| e.to_string_lossy().into_owned()).unwrap_or_default();
     let temp = tempfile::Builder::new()
         .prefix(&format!("{stem}."))
         .suffix(&format!(".imagres-tmp.{ekstensi_keluaran}"))
@@ -129,63 +128,45 @@ pub fn kompres_satu_batal(masukan: &Path, opsi: &Opsi, batal: &AtomicBool) -> Re
         .into_temp_path();
 
     let isi = fs::read(masukan).map_err(|e| galat_io("Cannot read file", masukan, e))?;
-    let hasil = mesin::proses(isi, opsi, parameter_libcaesium(masukan, opsi)?, format_masukan, batal)?;
-    fs::write(&temp, &hasil.byte).map_err(|e| galat_io("Cannot write output file", &temp, e))?;
+    let params = parameter_libcaesium(masukan, opsi)?;
+    let hasil = mesin::proses(isi, opsi, params, format_masukan, batal)?;
     let (info_visual, mut peringatan) = (hasil.visual, hasil.peringatan);
-    drop(hasil.byte);
+    let lebih_besar = opsi.lewati_jika_lebih_besar && hasil.byte.len() as u64 >= ukuran_asli;
 
-    let ukuran_temp = fs::metadata(&temp).map_err(|e| galat_io("Cannot read compressed result", &temp, e))?.len();
-    let lebih_besar = opsi.lewati_jika_lebih_besar && ukuran_temp >= ukuran_asli;
-    // true bila berkas asli sudah tidak ada di tempat semula (tertimpa hasil).
-    let mut asli_sudah_diganti = false;
-
-    if lebih_besar {
-        // Hasil konversi yang lebih besar dibuang; pakai berkas asli dengan ekstensi aslinya.
+    let byte = if lebih_besar {
+        drop(hasil.byte);
+        // Hasil tidak dipakai: berkas asli, dengan ekstensi aslinya bila dikonversi.
         if konversi {
-            jalur_keluaran = folder.join(&nama_ekstensi_asli);
+            jalur_keluaran = folder.join(tujuan::nama_cadangan(masukan, opsi));
         }
-        if jalur_keluaran.exists() {
-            // Tujuan sudah ada (bisa jadi berkas asli itu sendiri): biarkan apa adanya.
-            let ukuran_hasil = fs::metadata(&jalur_keluaran).map(|m| m.len()).unwrap_or(ukuran_asli);
-            let dimensi_hasil = baca_ukuran(&jalur_keluaran).ok().map(|u| u.tampak());
+        let isi = fs::read(masukan).map_err(|e| galat_io("Cannot read file", masukan, e))?;
+        // BEDA: dulu salinan asli selalu utuh, jadi "buang metadata" membiarkan
+        // EXIF dan GPS ikut tersalin. Pilihan metadata tetap berlaku di sini.
+        let ubahan = mesin::versi_asli(&isi, format_masukan, opsi, params, &mut peringatan);
+        if ubahan.is_none() && tujuan::sama_berkas(&jalur_keluaran, masukan) {
+            // Tujuan = berkas asli itu sendiri dan tidak ada yang perlu diubah.
             return Ok(Hasil {
                 status: Status::Dilewati,
                 jalur_hasil: jalur_keluaran,
                 ukuran_asli,
-                ukuran_hasil,
+                ukuran_hasil: ukuran_asli,
                 peringatan,
                 dimensi_asli,
-                dimensi_hasil,
+                dimensi_hasil: dimensi_asli,
                 visual: None,
             });
         }
-        fs::copy(masukan, &jalur_keluaran)
-            .map_err(|e| galat_io("Cannot write output file", &jalur_keluaran, e))?;
-        drop(temp);
-        // Salinan berkas asli: lokasi juga dibuang (berkas asli tidak disentuh).
-        if opsi.pertahankan_metadata && opsi.hapus_gps {
-            if let Err(e) = crate::gps::hapus_gps_berkas(&jalur_keluaran) {
-                peringatan.push(format!("Could not remove GPS location: {e}"));
-            }
-        }
+        // BEDA: dulu berkas yang sudah ada di tujuan dibiarkan dan dilaporkan
+        // sebagai hasil, padahal bisa jadi sisa jalan sebelumnya dengan opsi lain.
+        ubahan.unwrap_or(isi)
     } else {
-        let tujuan_adalah_asli = sama_jalur(&jalur_keluaran, masukan);
-        if jalur_keluaran.exists() && opsi.folder_sama_dengan_masukan && opsi.nasib_asli != Some(NasibAsli::Hapus) {
-            // Sama seperti C++: berkas lama di folder masukan dibuang ke Recycle Bin
-            // dulu supaya bisa dipulihkan. Kalau gagal (mis. NAS), rename di bawah
-            // tetap menimpanya.
-            let _ = trash::delete(&jalur_keluaran);
-        }
-        // BEDA: C++ menghapus tujuan lalu menyalin (ada jeda kehilangan data bila
-        // salin gagal). Di sini satu rename yang menimpa.
-        if let Err(e) = temp.persist(&jalur_keluaran) {
-            // Rename gagal (jarang, mis. berkas tujuan terkunci): coba salin.
-            let temp = e.path;
-            fs::copy(&temp, &jalur_keluaran)
-                .map_err(|e| galat_io("Cannot write output file", &jalur_keluaran, e))?;
-        }
-        asli_sudah_diganti = tujuan_adalah_asli;
-    }
+        hasil.byte
+    };
+    fs::write(&temp, &byte).map_err(|e| galat_io("Cannot write output file", &temp, e))?;
+    drop(byte);
+
+    // true bila berkas asli sudah tidak ada di tempat semula (tertimpa hasil).
+    let asli_sudah_diganti = pasang(temp, &jalur_keluaran, masukan, opsi)?;
 
     // BEDA: C++ melewatkan pemindahan asli setiap kali berkas keluaran lama ada
     // di folder masukan, walau itu bukan berkas asli. Di sini hanya dilewati
@@ -228,36 +209,36 @@ pub fn kompres_satu_batal(masukan: &Path, opsi: &Opsi, batal: &AtomicBool) -> Re
     })
 }
 
-fn gabung_nama(stem: &str, akhiran: &str, ekstensi: &str) -> String {
-    if ekstensi.is_empty() {
-        format!("{stem}{akhiran}")
-    } else {
-        format!("{stem}{akhiran}.{ekstensi}")
-    }
-}
-
-/// Folder tujuan untuk satu masukan.
-pub fn folder_keluaran(masukan: &Path, opsi: &Opsi) -> PathBuf {
-    let induk = masukan.parent().map(Path::to_path_buf).unwrap_or_default();
-    if opsi.folder_sama_dengan_masukan {
-        return induk;
-    }
-    if opsi.pertahankan_struktur {
-        // BEDA: C++ memotong string sepanjang basePath tanpa memeriksa awalan.
-        // Di sini hanya kalau induk memang di bawah folder dasar.
-        if let Ok(relatif) = induk.strip_prefix(&opsi.folder_dasar) {
-            return opsi.folder_keluaran.join(relatif);
+/// Pasang berkas temp di `tujuan` dengan satu rename yang menimpa. `true` bila
+/// tujuan adalah berkas asli itu sendiri (kini sudah tertimpa).
+fn pasang(temp: TempPath, tujuan: &Path, masukan: &Path, opsi: &Opsi) -> Result<bool, Galat> {
+    let tujuan_adalah_asli = tujuan::sama_berkas(tujuan, masukan);
+    if tujuan.exists() {
+        let di_folder_masukan = match (tujuan.parent(), masukan.parent()) {
+            (Some(a), Some(b)) => tujuan::sama_folder(a, b),
+            _ => false,
+        };
+        if perlu_ke_sampah(tujuan_adalah_asli, di_folder_masukan, opsi.nasib_asli) {
+            // Kalau gagal (mis. NAS), rename di bawah tetap menimpanya.
+            let _ = trash::delete(tujuan);
         }
     }
-    opsi.folder_keluaran.clone()
+    // BEDA: C++ menghapus tujuan lalu menyalin (ada jeda kehilangan data bila
+    // salin gagal). Di sini satu rename yang menimpa.
+    if let Err(e) = temp.persist(tujuan) {
+        // Rename gagal (jarang, mis. berkas tujuan terkunci): coba salin.
+        fs::copy(&e.path, tujuan).map_err(|e| galat_io("Cannot write output file", tujuan, e))?;
+    }
+    Ok(tujuan_adalah_asli)
 }
 
-/// Bandingkan dua jalur sebagai berkas yang sama (Windows: tak peka huruf besar).
-fn sama_jalur(a: &Path, b: &Path) -> bool {
-    match (fs::canonicalize(a), fs::canonicalize(b)) {
-        (Ok(a), Ok(b)) => a == b,
-        _ => a.as_os_str().to_string_lossy().to_lowercase() == b.as_os_str().to_string_lossy().to_lowercase(),
-    }
+/// Berkas yang sudah ada di tujuan dibuang ke Recycle Bin dulu bila letaknya
+/// di folder masukan: di sana ia bisa jadi foto lain milik pengguna (mis.
+/// `a.jpg` saat `a.jpeg` dikompres ke JPEG), bukan hasil lama. Di folder
+/// keluaran terpisah hasil lama cukup ditimpa, seperti Caesium. Berkas asli
+/// sendiri tidak dibuang ke sana bila pengguna memilih hapus permanen.
+fn perlu_ke_sampah(tujuan_adalah_asli: bool, di_folder_masukan: bool, nasib: Option<NasibAsli>) -> bool {
+    di_folder_masukan && (!tujuan_adalah_asli || nasib != Some(NasibAsli::Hapus))
 }
 
 /// Format dari isi berkas (bukan ekstensi).
@@ -365,4 +346,22 @@ fn salin_tanggal(jalur: &Path, asli: &TanggalAsli, opsi: &Opsi) -> io::Result<()
         }
     }
     File::options().write(true).open(jalur)?.set_times(waktu)
+}
+
+#[cfg(test)]
+mod uji {
+    use super::*;
+
+    #[test]
+    fn berkas_di_folder_masukan_dibuang_ke_sampah_dulu() {
+        let hapus = Some(NasibAsli::Hapus);
+        // Berkas lain di folder masukan (mis. a.jpg saat a.jpeg dikompres): selalu.
+        assert!(perlu_ke_sampah(false, true, None));
+        assert!(perlu_ke_sampah(false, true, hapus));
+        // Berkas asli sendiri: kecuali pengguna memilih hapus permanen.
+        assert!(perlu_ke_sampah(true, true, None));
+        assert!(!perlu_ke_sampah(true, true, hapus));
+        // Hasil lama di folder keluaran terpisah: cukup ditimpa.
+        assert!(!perlu_ke_sampah(false, false, None));
+    }
 }

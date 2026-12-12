@@ -14,8 +14,8 @@ use std::time::Instant;
 use clap::error::ErrorKind;
 use clap::{CommandFactory, Parser};
 use imagres_inti::{
-    akar_bersama, cek_regex, folder_keluaran, kompres_banyak, pindai, pratinjau, HasilBatch, ModeKompresi, Opsi,
-    Status,
+    akar_bersama, cek_regex, jalur_tujuan, kompres_banyak, periksa_tujuan, pindai, pratinjau, Bentrok, HasilBatch,
+    ModeKompresi, Opsi, Status,
 };
 use rayon::prelude::*;
 
@@ -72,26 +72,6 @@ fn bangun_opsi(cli: &Cli) -> Opsi {
         tiff_level_deflate: cli.tiff_deflate.into(),
         resize: cli.resize(),
     }
-}
-
-/// Jalur hasil yang akan ditulis `kompres_satu` (aturan nama sama dengan inti).
-fn jalur_tujuan(masukan: &Path, opsi: &Opsi) -> PathBuf {
-    let stem = masukan.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-    let ekstensi = opsi
-        .format
-        .ekstensi()
-        .map(str::to_owned)
-        .unwrap_or_else(|| masukan.extension().map(|e| e.to_string_lossy().into_owned()).unwrap_or_default());
-    let nama = if ekstensi.is_empty() {
-        format!("{stem}{}", opsi.akhiran)
-    } else {
-        format!("{stem}{}.{ekstensi}", opsi.akhiran)
-    };
-    folder_keluaran(masukan, opsi).join(nama)
-}
-
-fn sama(a: &Path, b: &Path) -> bool {
-    a.to_string_lossy().to_lowercase() == b.to_string_lossy().to_lowercase()
 }
 
 fn laporan_dari_batch(masukan: &Path, h: &HasilBatch) -> LaporanBerkas {
@@ -225,17 +205,47 @@ fn main() -> ExitCode {
         Err(e) => salah_pakai(ErrorKind::ValueValidation, e),
     };
 
+    // Jalur tujuan diperiksa sekali untuk semua berkas, dengan jalur yang sudah
+    // di-canonicalize (drive yang di-map, junction, `D:/x` vs `D:\x`).
+    let pemeriksaan = periksa_tujuan(&berkas, &opsi);
+
+    // Dua berkas ke satu jalur hasil: hasil yang satu menimpa yang lain, lalu
+    // kedua aslinya dipindah/dihapus. Tidak ada flag untuk mengizinkannya.
+    let bentrok: Vec<(&PathBuf, &Bentrok)> =
+        berkas.iter().zip(&pemeriksaan.bentrok).filter_map(|(b, k)| k.as_ref().map(|k| (b, k))).collect();
+    if let Some((contoh, alasan)) = bentrok.first() {
+        let rincian = match alasan {
+            Bentrok::TujuanSama { tujuan, lain } => format!(
+                "{} and {} would both be written to {}",
+                nama_tampil(contoh, &cwd),
+                nama_tampil(lain, &cwd),
+                nama_tampil(tujuan, &cwd)
+            ),
+            Bentrok::MenimpaMasukan { tujuan } => format!(
+                "the result of {} would replace {}, which is also an input",
+                nama_tampil(contoh, &cwd),
+                nama_tampil(tujuan, &cwd)
+            ),
+        };
+        salah_pakai(
+            ErrorKind::ArgumentConflict,
+            format_args!(
+                "{} input file(s) have conflicting output paths (e.g. {rincian}); use --keep-structure, another --suffix, or remove the duplicates",
+                bentrok.len()
+            ),
+        );
+    }
+
     // Menimpa berkas asli hanya dengan izin eksplisit, apa pun cara tujuannya
     // terbentuk (--same-folder, atau --output yang menunjuk folder masukan).
     if !cli.overwrite {
-        let tertimpa: Vec<&PathBuf> = berkas.iter().filter(|b| sama(&jalur_tujuan(b, &opsi), b)).collect();
-        if let Some(contoh) = tertimpa.first() {
+        if let Some(&contoh) = pemeriksaan.menimpa_asli.first() {
             salah_pakai(
                 ErrorKind::ArgumentConflict,
                 format_args!(
                     "{} input file(s) would be replaced by their result (e.g. {}); add --overwrite to confirm, or use --suffix or another --output",
-                    tertimpa.len(),
-                    nama_tampil(contoh, &cwd)
+                    pemeriksaan.menimpa_asli.len(),
+                    nama_tampil(&berkas[contoh], &cwd)
                 ),
             );
         }
