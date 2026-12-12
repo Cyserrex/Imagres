@@ -244,11 +244,14 @@ pub fn simpan(jalur: &Path, p: &Pengaturan) -> io::Result<()> {
 }
 
 /// Deserialisasi `masuk` ke `T` kolom demi kolom: setiap kolom (termasuk kolom
-/// bersarang) yang tidak sah dibuang dan memakai nilai bawaan `T::default()`.
+/// bersarang) yang tidak ada atau tidak sah memakai nilai dari `T::default()`.
+///
+/// Selalu digabung per kolom, juga bila `masuk` sudah sah: kalau tidak, kolom
+/// yang belum ada di berkas lama memakai `Default` milik struct-nya sendiri,
+/// bukan bawaan induknya. Contoh: pengaturan v0.1.1-0.1.2 belum punya
+/// `opsi.hapus_gps`, lalu terbaca `false` dari `Opsi::default()` (bawaan CLI),
+/// padahal bawaan GUI (`opsi_bawaan`) `true`.
 pub fn gabung_lunak<T: Serialize + DeserializeOwned + Default>(masuk: &Value) -> T {
-    if let Ok(t) = serde_json::from_value::<T>(masuk.clone()) {
-        return t;
-    }
     let Ok(mut dasar) = serde_json::to_value(T::default()) else { return T::default() };
     let sah = |v: &Value| serde_json::from_value::<T>(v.clone()).is_ok();
     sisipkan(&mut dasar, masuk, &mut Vec::new(), &sah);
@@ -267,6 +270,16 @@ fn sisipkan(dasar: &mut Value, masuk: &Value, jalur: &mut Vec<String>, sah: &dyn
     let Some(obj) = masuk.as_object() else { return };
     for (k, nilai) in obj {
         let Some(induk) = ambil_mut(dasar, jalur).and_then(Value::as_object_mut) else { return };
+        // Struct (objek berkolom >= 2) digabung per kolom. Enum bertag menjadi
+        // objek berkunci satu: itu diganti utuh, karena menggabungkan dua varian
+        // menghasilkan objek yang tidak sah.
+        let struct_bawaan = induk.get(k).and_then(Value::as_object).is_some_and(|o| o.len() >= 2);
+        if struct_bawaan && nilai.is_object() {
+            jalur.push(k.clone());
+            sisipkan(dasar, nilai, jalur, sah);
+            jalur.pop();
+            continue;
+        }
         let lama = induk.insert(k.clone(), nilai.clone());
         if sah(dasar) {
             continue;
@@ -317,6 +330,30 @@ mod uji {
         }));
         assert!(!lama.opsi.folder_sama_dengan_masukan);
         assert_eq!(lama.opsi.akhiran, "");
+    }
+
+    #[test]
+    fn kolom_baru_yang_belum_ada_di_berkas_lama_pakai_bawaan_gui() {
+        // Pengaturan v0.1.2: opsi lengkap (sah) tetapi belum punya hapus_gps.
+        let mut lama = serde_json::to_value(Opsi { jpeg_kualitas: 61, ..opsi_bawaan() }).unwrap();
+        lama.as_object_mut().unwrap().remove("hapus_gps");
+        let p: Pengaturan = gabung_lunak(&serde_json::json!({ "opsi": lama }));
+        assert!(p.opsi.hapus_gps, "bawaan GUI, bukan Opsi::default()");
+        assert_eq!(p.opsi.jpeg_kualitas, 61);
+
+        // Pilihan yang memang tersimpan tetap dihormati.
+        let p: Pengaturan = gabung_lunak(&serde_json::json!({ "opsi": { "hapus_gps": false } }));
+        assert!(!p.opsi.hapus_gps);
+
+        // Enum berisi data diganti utuh, termasuk resize yang bawaannya kosong.
+        let p: Pengaturan = gabung_lunak(&serde_json::json!({ "opsi": {
+            "mode": { "UkuranMaks": { "nilai": 300, "satuan": "Kb" } },
+            "resize": { "mode": { "SisiPanjang": 1920 }, "jangan_perbesar": true },
+            "tanggal": { "diubah": true }
+        } }));
+        assert_eq!(p.opsi.mode, ModeKompresi::UkuranMaks { nilai: 300, satuan: SatuanUkuranMaks::Kb });
+        assert_eq!(p.opsi.resize.map(|r| r.mode), Some(imagres_inti::Resize::SisiPanjang(1920)));
+        assert!(p.opsi.tanggal.diubah && !p.opsi.tanggal.dibuat);
     }
 
     #[test]

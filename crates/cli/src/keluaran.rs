@@ -20,8 +20,9 @@ pub enum StatusBerkas {
 pub struct LaporanBerkas {
     #[serde(rename = "type")]
     pub jenis: &'static str,
+    #[serde(serialize_with = "jalur_lossy")]
     pub input: PathBuf,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none", serialize_with = "jalur_opsional_lossy")]
     pub output: Option<PathBuf>,
     pub status: StatusBerkas,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -40,6 +41,20 @@ pub struct LaporanBerkas {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
     pub dry_run: bool,
+}
+
+/// Nama berkas Windows boleh berisi UTF-16 yang tidak berpasangan. String JSON
+/// tidak bisa memuatnya, jadi serde menolak `Path` seperti itu dan `--json`
+/// dulu panic di tengah batch. Bagian yang rusak diganti U+FFFD.
+fn jalur_lossy<S: serde::Serializer>(jalur: &Path, s: S) -> Result<S::Ok, S::Error> {
+    s.serialize_str(&jalur.to_string_lossy())
+}
+
+fn jalur_opsional_lossy<S: serde::Serializer>(jalur: &Option<PathBuf>, s: S) -> Result<S::Ok, S::Error> {
+    match jalur {
+        Some(j) => s.serialize_some(&*j.to_string_lossy()),
+        None => s.serialize_none(),
+    }
 }
 
 impl LaporanBerkas {
@@ -221,5 +236,24 @@ mod uji {
         assert_eq!(ukuran(1_258_291), "1.2 MB");
         assert_eq!(perubahan(1_258_291, 348_160), "1.2 MB -> 340 KB (-72%)");
         assert_eq!(perubahan(100, 100), "100 B -> 100 B (0%)");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn json_tahan_nama_berkas_bukan_utf8() {
+        use std::ffi::OsString;
+        use std::os::windows::ffi::OsStringExt;
+        // "a" + surrogate tinggi tanpa pasangan + ".jpg"
+        let mut nama: Vec<u16> = "C:\\x\\a".encode_utf16().collect();
+        nama.push(0xD800);
+        nama.extend(".jpg".encode_utf16());
+        let jalur = PathBuf::from(OsString::from_wide(&nama));
+        assert!(jalur.to_str().is_none(), "uji harus memakai jalur yang bukan UTF-8");
+
+        let mut l = LaporanBerkas::baru(&jalur, StatusBerkas::Compressed, false);
+        l.output = Some(jalur.clone());
+        let json: serde_json::Value = serde_json::from_str(&serde_json::to_string(&l).unwrap()).unwrap();
+        assert_eq!(json["input"], "C:\\x\\a\u{FFFD}.jpg");
+        assert_eq!(json["output"], json["input"]);
     }
 }

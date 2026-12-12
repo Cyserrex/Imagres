@@ -29,9 +29,9 @@ pub struct Rilis {
     pub prarilis: bool,
     /// Halaman rilis di GitHub.
     pub url_halaman: String,
-    /// `Imagres-<versi>-Setup.exe`, bila dilampirkan.
+    /// `Imagres-<versi>-Setup.exe`. Selalu ada pada hasil `pilih_rilis`.
     pub aset_installer: Option<Aset>,
-    /// `SHA256SUMS.txt`, bila dilampirkan.
+    /// `SHA256SUMS.txt`. Selalu ada pada hasil `pilih_rilis`.
     pub aset_sha256sums: Option<Aset>,
 }
 
@@ -79,8 +79,10 @@ fn cari_aset(aset: &[AsetGh], nama: &str) -> Option<Aset> {
 /// tertinggi yang **lebih baru** daripada `versi_sekarang`.
 ///
 /// Draf selalu dilewati; rilis bertanda pre-release dilewati kecuali
-/// `ikut_prarilis`. Tag yang bukan versi dilewati. `Ok(None)` berarti sudah
-/// terbaru.
+/// `ikut_prarilis`. Tag yang bukan versi dilewati, begitu pula rilis tanpa
+/// installer atau tanpa `SHA256SUMS.txt`: rilis seperti itu tidak bisa dipasang,
+/// dan menawarkannya membuat dialog pembaruan muncul tiap kali aplikasi dibuka
+/// dengan tombol Install yang selalu gagal. `Ok(None)` berarti sudah terbaru.
 pub fn pilih_rilis(json_rilis: &str, versi_sekarang: &str, ikut_prarilis: bool) -> Result<Option<Rilis>, Galat> {
     let sekarang = Versi::urai(versi_sekarang).ok_or_else(|| Galat::VersiTidakValid(versi_sekarang.to_owned()))?;
     let daftar: Vec<RilisGh> =
@@ -91,6 +93,10 @@ pub fn pilih_rilis(json_rilis: &str, versi_sekarang: &str, ikut_prarilis: bool) 
         .filter(|r| !r.draft && (ikut_prarilis || !r.prerelease))
         .filter_map(|r| Versi::urai(&r.tag_name).map(|v| (v, r)))
         .filter(|(v, _)| *v > sekarang)
+        .filter(|(v, r)| {
+            cari_aset(&r.assets, &nama_installer(&v.to_string())).is_some()
+                && cari_aset(&r.assets, NAMA_SHA256SUMS).is_some()
+        })
         .max_by(|(a, _), (b, _)| a.cmp(b));
 
     Ok(terbaik.map(|(v, r)| {
@@ -132,15 +138,41 @@ mod uji {
         assert_eq!(r.aset_sha256sums.expect("sums").nama, "SHA256SUMS.txt");
     }
 
+    /// Satu rilis JSON dengan aset installer dan SHA256SUMS lengkap.
+    fn rilis_json(tag: &str, prarilis: bool, judul: &str, lengkap: bool) -> String {
+        let versi = tag.trim_start_matches('v');
+        let aset = if lengkap {
+            format!(
+                r#"[{{"name":"Imagres-{versi}-Setup.exe","browser_download_url":"u/{tag}/setup","size":1}},
+                   {{"name":"SHA256SUMS.txt","browser_download_url":"u/{tag}/sums","size":1}}]"#
+            )
+        } else {
+            r#"[{"name":"imagres-cli.exe","browser_download_url":"u","size":1}]"#.to_owned()
+        };
+        format!(r#"{{"tag_name":"{tag}","name":"{judul}","prerelease":{prarilis},"draft":false,"html_url":"h/{tag}","assets":{aset}}}"#)
+    }
+
     #[test]
-    fn tanpa_prarilis_hanya_stabil() {
-        let r = pilih_rilis(FIXTURE, "0.1.0", false).unwrap().expect("ada rilis stabil");
-        assert_eq!(r.versi, "0.3.0");
-        assert!(!r.prarilis);
-        // Rilis tanpa installer tetap dilaporkan; pemanggil memutuskan.
-        assert!(r.aset_installer.is_none());
+    fn rilis_tanpa_installer_dilewati() {
+        // Satu-satunya rilis stabil di fixture (v0.3.0) hanya berisi imagres-cli.exe.
+        assert_eq!(pilih_rilis(FIXTURE, "0.1.0", false).unwrap(), None);
+
+        // Rilis terbaru tanpa installer: tawarkan rilis lengkap sebelumnya.
+        let json = format!(
+            "[{},{}]",
+            rilis_json("v0.5.0", false, "Imagres 0.5.0", false),
+            rilis_json("v0.4.0", false, "", true)
+        );
+        let r = pilih_rilis(&json, "0.1.0", false).unwrap().expect("v0.4.0 lengkap");
+        assert_eq!(r.versi, "0.4.0");
+        assert!(r.aset_installer.is_some() && r.aset_sha256sums.is_some());
         // Judul kosong jatuh ke tag.
-        assert_eq!(r.judul, "v0.3.0");
+        assert_eq!(r.judul, "v0.4.0");
+
+        // Installer ada tetapi SHA256SUMS tidak: juga dilewati.
+        let tanpa_sums = r#"[{"tag_name":"v0.6.0","prerelease":false,"draft":false,"html_url":"h",
+            "assets":[{"name":"Imagres-0.6.0-Setup.exe","browser_download_url":"u","size":1}]}]"#;
+        assert_eq!(pilih_rilis(tanpa_sums, "0.1.0", false).unwrap(), None);
     }
 
     #[test]
@@ -153,13 +185,14 @@ mod uji {
 
     #[test]
     fn rilis_stabil_mengalahkan_prarilis_versi_sama() {
-        let json = r#"[
-            {"tag_name":"v1.0.0-rc.1","prerelease":true,"draft":false,"html_url":"a","assets":[]},
-            {"tag_name":"v1.0.0","prerelease":false,"draft":false,"html_url":"b","assets":[]}
-        ]"#;
-        let r = pilih_rilis(json, "0.9.0", true).unwrap().unwrap();
+        let json = format!(
+            "[{},{}]",
+            rilis_json("v1.0.0-rc.1", true, "rc", true),
+            rilis_json("v1.0.0", false, "final", true)
+        );
+        let r = pilih_rilis(&json, "0.9.0", true).unwrap().unwrap();
         assert_eq!(r.tag, "v1.0.0");
-        let r = pilih_rilis(json, "1.0.0-beta", true).unwrap().unwrap();
+        let r = pilih_rilis(&json, "1.0.0-beta", true).unwrap().unwrap();
         assert_eq!(r.tag, "v1.0.0");
     }
 

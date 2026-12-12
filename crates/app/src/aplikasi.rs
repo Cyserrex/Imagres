@@ -967,6 +967,10 @@ impl Aplikasi {
     }
 
     fn mulai_batch(self: &Rc<Self>, id: Vec<u64>, jalur: Vec<PathBuf>, opsi: Opsi) {
+        // Hitung mundur tidur/matikan dari batch sebelumnya dibatalkan: tanpa
+        // ini "Compress now" dari Explorer selama hitung mundur memulai batch
+        // baru, lalu komputer dimatikan di tengah batch itu.
+        self.hentikan_hitung_mundur();
         let ui = self.ui();
         {
             let mut d = self.daftar.borrow_mut();
@@ -1045,6 +1049,9 @@ impl Aplikasi {
     fn selesai_batch(self: &Rc<Self>, dibatalkan: bool) {
         self.timer_waktu.stop();
         let Some(batch) = self.batch.borrow_mut().take() else { return };
+        // Batal yang ditekan sesudah pekerja selesai tetapi sebelum pesan ini
+        // diproses juga dihitung: jangan sampai hitung mundur tetap dimulai.
+        let dibatalkan = dibatalkan || batch.batal.load(Ordering::Relaxed);
         let waktu = format::durasi(batch.mulai.elapsed());
         let ui = self.ui();
         ui.set_sedang_kompres(false);
