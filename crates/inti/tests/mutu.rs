@@ -417,7 +417,10 @@ fn pembatalan_menghentikan_langkah_panjang() {
     let batal = AtomicBool::new(false);
     let (hasil, lama) = std::thread::scope(|s| {
         s.spawn(|| {
-            std::thread::sleep(std::time::Duration::from_secs(4));
+            // Dulu 4 detik: di runner CI yang cepat Zopfli kadang sudah selesai
+            // (4,02 dtk) sebelum tombol batal. Batal lebih awal tetap menguji hal
+            // yang sama: langkah panjang tidak boleh berjalan sampai habis.
+            std::thread::sleep(std::time::Duration::from_secs(1));
             batal.store(true, Ordering::Relaxed);
         });
         let t = std::time::Instant::now();
